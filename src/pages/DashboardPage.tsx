@@ -26,6 +26,7 @@ const scienceSubjects: Subject[] = [
   { id: "french", label: "اللغة الفرنسية", labelFr: "Français", icon: Languages, gradient: "from-cyan-light to-primary", desc: "Grammaire, Conjugaison, Rédaction", topics: ["Grammaire", "Conjugaison", "Compréhension", "Production écrite"] },
   { id: "english", label: "اللغة الإنجليزية", labelFr: "English", icon: GraduationCap, gradient: "from-violet-light to-violet", desc: "Grammar, Vocabulary, Writing", topics: ["Grammar", "Vocabulary", "Reading", "Writing"] },
   { id: "informatique", label: "الإعلام الآلي", labelFr: "Informatique", icon: Monitor, gradient: "from-primary to-violet-dark", desc: "البرمجة، الخوارزميات، أنظمة التشغيل", topics: ["الخوارزميات", "أنظمة التشغيل", "معالجة النصوص", "الجداول"] },
+  { id: "islamic", label: "العلوم الإسلامية", labelFr: "Sciences Islamiques", icon: BookOpen, gradient: "from-primary to-violet", desc: "القرآن، الحديث، الفقه، السيرة", topics: ["القرآن الكريم", "الحديث النبوي", "الفقه", "السيرة النبوية"] },
 ];
 
 const literatureSubjects: Subject[] = [
