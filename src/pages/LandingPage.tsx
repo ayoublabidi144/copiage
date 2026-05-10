@@ -21,7 +21,7 @@ const DeveloperInfoModal = ({ open, onClose }: { open: boolean; onClose: () => v
           exit={{ opacity: 0, scale: 0.95, y: 10 }}
           transition={{ type: "spring", damping: 22, stiffness: 280 }}
           onClick={(e) => e.stopPropagation()}
-          className="relative w-full max-w-md rounded-3xl border border-border bg-card p-7 sm:p-8 shadow-2xl overflow-hidden"
+          className="relative w-full max-w-md max-h-[90vh] overflow-y-auto rounded-3xl border border-border bg-card p-7 sm:p-8 shadow-2xl"
         >
           <div className="absolute -top-24 -right-24 w-56 h-56 bg-primary/20 rounded-full blur-3xl" />
           <div className="absolute -bottom-24 -left-24 w-56 h-56 bg-secondary/20 rounded-full blur-3xl" />
