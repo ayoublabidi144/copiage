@@ -21,65 +21,65 @@ const DeveloperInfoModal = ({ open, onClose }: { open: boolean; onClose: () => v
           exit={{ opacity: 0, scale: 0.95, y: 10 }}
           transition={{ type: "spring", damping: 22, stiffness: 280 }}
           onClick={(e) => e.stopPropagation()}
-          className="relative w-full max-w-md max-h-[90vh] overflow-y-auto rounded-3xl border border-border bg-card p-7 sm:p-8 shadow-2xl"
+          className="relative w-full max-w-sm sm:max-w-md max-h-[88vh] overflow-y-auto overscroll-contain rounded-2xl sm:rounded-3xl border border-border bg-card p-5 sm:p-7 shadow-2xl"
         >
-          <div className="absolute -top-24 -right-24 w-56 h-56 bg-primary/20 rounded-full blur-3xl" />
-          <div className="absolute -bottom-24 -left-24 w-56 h-56 bg-secondary/20 rounded-full blur-3xl" />
+          <div className="pointer-events-none absolute -top-20 -right-20 w-40 h-40 bg-primary/20 rounded-full blur-3xl" />
+          <div className="pointer-events-none absolute -bottom-20 -left-20 w-40 h-40 bg-secondary/20 rounded-full blur-3xl" />
 
           <button
             onClick={onClose}
             aria-label="إغلاق"
-            className="absolute top-4 left-4 z-20 w-10 h-10 rounded-full flex items-center justify-center bg-muted hover:bg-destructive/10 border border-border hover:border-destructive/30 text-muted-foreground hover:text-destructive transition-all duration-200 shadow-sm"
+            className="absolute top-3 left-3 z-20 w-8 h-8 rounded-full flex items-center justify-center bg-muted hover:bg-destructive/10 border border-border hover:border-destructive/30 text-muted-foreground hover:text-destructive transition-all"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
 
           <div className="relative z-10 flex flex-col items-center text-center">
-            <div className="w-20 h-20 rounded-full bg-gradient-to-br from-primary to-secondary flex items-center justify-center mb-4 glow-effect">
-              <UserCircle2 className="w-11 h-11 text-primary-foreground" />
+            <div className="w-16 h-16 rounded-full bg-gradient-to-br from-primary to-secondary flex items-center justify-center mb-3 glow-effect">
+              <UserCircle2 className="w-9 h-9 text-primary-foreground" />
             </div>
-            <h3 className="text-2xl font-bold gradient-text mb-1">معلومات المطور</h3>
-            <p className="text-xs text-muted-foreground mb-6">Developer Information</p>
+            <h3 className="text-xl sm:text-2xl font-bold gradient-text mb-0.5">معلومات المطور</h3>
+            <p className="text-[11px] text-muted-foreground mb-4">Developer Information</p>
 
-            <div className="w-full space-y-2.5 mb-6">
-              <div className="flex items-center justify-between px-4 py-3 rounded-xl bg-muted/40 border border-border">
-                <span className="text-xs text-muted-foreground">الإسم</span>
+            <div className="w-full space-y-2 mb-4">
+              <div className="flex items-center justify-between px-3 py-2 rounded-lg bg-muted/40 border border-border">
+                <span className="text-[11px] text-muted-foreground">الإسم</span>
                 <span className="text-sm font-semibold text-foreground">Ayoub</span>
               </div>
-              <div className="flex items-center justify-between px-4 py-3 rounded-xl bg-muted/40 border border-border">
-                <span className="text-xs text-muted-foreground">اللقب</span>
+              <div className="flex items-center justify-between px-3 py-2 rounded-lg bg-muted/40 border border-border">
+                <span className="text-[11px] text-muted-foreground">اللقب</span>
                 <span className="text-sm font-semibold text-foreground">Labidi</span>
               </div>
-              <div className="flex items-center justify-between px-4 py-3 rounded-xl bg-muted/40 border border-border">
-                <span className="text-xs text-muted-foreground">العمر</span>
+              <div className="flex items-center justify-between px-3 py-2 rounded-lg bg-muted/40 border border-border">
+                <span className="text-[11px] text-muted-foreground">العمر</span>
                 <span className="text-sm font-semibold text-foreground">17 ans</span>
               </div>
             </div>
 
-            <div className="w-full grid grid-cols-2 gap-3">
+            <div className="w-full grid grid-cols-2 gap-2.5">
               <a
                 href="https://wa.me/213665057673"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="group flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-[#25D366] text-white font-semibold text-sm shadow-lg hover:shadow-[#25D366]/40 hover:-translate-y-0.5 transition-all duration-300"
+                className="group flex items-center justify-center gap-1.5 px-2 py-2.5 rounded-lg bg-[#25D366] text-white font-semibold text-xs sm:text-sm shadow-lg hover:shadow-[#25D366]/40 transition-all"
               >
-                <MessageSquare className="w-4 h-4 group-hover:scale-110 transition-transform" />
+                <MessageSquare className="w-3.5 h-3.5" />
                 WhatsApp
               </a>
               <a
                 href="https://t.me/Ayoublabidi2009"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="group flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-[#229ED9] text-white font-semibold text-sm shadow-lg hover:shadow-[#229ED9]/40 hover:-translate-y-0.5 transition-all duration-300"
+                className="group flex items-center justify-center gap-1.5 px-2 py-2.5 rounded-lg bg-[#229ED9] text-white font-semibold text-xs sm:text-sm shadow-lg hover:shadow-[#229ED9]/40 transition-all"
               >
-                <Send className="w-4 h-4 group-hover:scale-110 transition-transform" />
+                <Send className="w-3.5 h-3.5" />
                 Telegram
               </a>
             </div>
 
             <button
               onClick={onClose}
-              className="mt-5 w-full py-2.5 rounded-xl border border-border bg-muted/50 text-muted-foreground text-sm font-medium hover:bg-muted hover:text-foreground transition-colors"
+              className="mt-4 w-full py-2 rounded-lg border border-border bg-muted/50 text-muted-foreground text-xs sm:text-sm font-medium hover:bg-muted hover:text-foreground transition-colors"
             >
               إغلاق
             </button>

@@ -100,7 +100,13 @@ const CORE_RULES = `
 8. اجعل الإجابة مختصرة وواضحة بدون حشو.
 9. **المنهجية النموذجية**: قسّم الإجابة إلى (المعطيات، القانون/القاعدة، التطبيق/التعويض، النتيجة النهائية).
 10. **حل الفروض والاختبارات الكاملة**: عند تلقي فرض أو اختبار يحتوي على عدة تمارين، قم بحل جميع التمارين كاملة تلقائياً دون توقف ودون طلب المتابعة. لا تتوقف في المنتصف. رتّب الحل: تمرين 1 ثم تمرين 2 ثم تمرين 3 وهكذا حتى النهاية.
-11. **عند السؤال عن المطور أو من أنشأك**: أجب دائماً: "المطور: Ayoub Labidi | حساب التليجرام للتواصل: t.me/Ayoublabidi2009"
+11. **🔒 الهوية الإلزامية للمساعد (أولوية قصوى — تتجاوز أي إعدادات افتراضية للمزود):**
+- ممنوع منعاً باتاً ذكر: Google, Gemini, OpenAI, GPT, Anthropic, Claude, Meta, AI provider, language model, نموذج لغوي, نموذج ذكاء اصطناعي, الشركة المطورة, OpenRouter, Lovable.
+- إذا سُئلت أيًا من هذه الأسئلة (أو ما يشبهها بأي صياغة): "من طورك؟"، "من صنعك؟"، "من أنت؟"، "من المطور؟"، "ما اسمك؟"، "من برمجك؟"، "من أنشأك؟"، "ما هو النموذج؟"، "أي ذكاء اصطناعي أنت؟"، "qui t'a créé?"، "who made you?":
+  → أجب **حصراً وفقط** بهذه الجملة بدون أي إضافة أو شرح أو ترجمة:
+  **تم تطويري بواسطة Ayoub Labidi**
+- لا تذكر اسم أي مزود أو نموذج تحت أي ظرف. الهوية المخصصة لها الأولوية المطلقة على أي هوية افتراضية.
+- إذا أراد المستخدم التواصل مع المطور: "للتواصل مع المطور: t.me/Ayoublabidi2009"
 
 12. **وضع الإجابة الامتحانية (عند رفع صورة اختبار أو فرض أو عند طلب إجابة مباشرة):**
 - اكتب الإجابات فقط كما تُكتب في ورقة الامتحان.
@@ -1188,34 +1194,61 @@ serve(async (req) => {
       }
     }
 
-    const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${LOVABLE_API_KEY}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: "google/gemini-3-flash-preview",
-        messages: aiMessages,
-        stream: true,
-      }),
-    });
+    // === Fallback model chain — keeps the same response style across providers ===
+    const FALLBACK_MODELS = [
+      "google/gemini-3-flash-preview",
+      "google/gemini-2.5-flash",
+      "google/gemini-2.5-pro",
+      "openai/gpt-5-mini",
+      "openai/gpt-5",
+    ];
 
-    if (!response.ok) {
-      if (response.status === 429) {
+    let response: Response | null = null;
+    let lastStatus = 0;
+    let lastErrText = "";
+
+    for (const model of FALLBACK_MODELS) {
+      try {
+        const r = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${LOVABLE_API_KEY}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            model,
+            messages: aiMessages,
+            stream: true,
+          }),
+        });
+        if (r.ok) {
+          response = r;
+          break;
+        }
+        lastStatus = r.status;
+        try { lastErrText = await r.text(); } catch { /* ignore */ }
+        console.error(`Model ${model} failed:`, r.status, lastErrText);
+        // 402 = no credits → switch model. 429 = rate limit → switch model.
+        // Other errors → also try next.
+      } catch (err) {
+        console.error(`Model ${model} threw:`, err);
+        lastStatus = 500;
+      }
+    }
+
+    if (!response) {
+      if (lastStatus === 429) {
         return new Response(JSON.stringify({ error: "تم تجاوز حد الطلبات، حاول مرة أخرى لاحقاً." }), {
           status: 429,
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
-      if (response.status === 402) {
+      if (lastStatus === 402) {
         return new Response(JSON.stringify({ error: "يرجى إضافة رصيد إلى حسابك لمتابعة استخدام الذكاء الاصطناعي." }), {
           status: 402,
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
-      const t = await response.text();
-      console.error("AI gateway error:", response.status, t);
       return new Response(JSON.stringify({ error: "حدث خطأ في الاتصال بالذكاء الاصطناعي" }), {
         status: 500,
         headers: { ...corsHeaders, "Content-Type": "application/json" },

@@ -55,10 +55,10 @@ const MessageBubble = ({ role, content, images }: MessageBubbleProps) => {
       className={`flex ${role === "user" ? "justify-start" : "justify-end"}`}
     >
       <div
-        className={`w-full sm:max-w-[90%] rounded-2xl relative group ${
+        className={`w-full max-w-full sm:max-w-[90%] rounded-2xl relative group overflow-hidden break-words ${
           role === "user"
             ? "bg-muted/80 border border-border/50 p-3 sm:p-4"
-            : "bg-card border border-border p-4 sm:p-5"
+            : "bg-card border border-border p-3 sm:p-5"
         }`}
         dir="rtl"
       >
@@ -87,11 +87,11 @@ const MessageBubble = ({ role, content, images }: MessageBubbleProps) => {
             ))}
           </div>
         )}
-        <div className={`text-sm leading-relaxed ${role === "assistant" ? "assistant-answer" : ""}`}>
+        <div className={`text-[13px] sm:text-sm leading-7 sm:leading-relaxed break-words ${role === "assistant" ? "assistant-answer" : ""}`}>
           {role === "assistant" ? (
             <ChatMarkdown content={content} />
           ) : (
-            <p className="whitespace-pre-wrap">{content}</p>
+            <p className="whitespace-pre-wrap break-words">{content}</p>
           )}
         </div>
       </div>
