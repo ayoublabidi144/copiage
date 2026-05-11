@@ -88,6 +88,94 @@ function validatePayload(body: any): { ok: true; messages: any[]; subject: strin
   return { ok: true, messages: cleaned, subject };
 }
 
+const DEVELOPER_ANSWER = "Ayoub Labidi";
+const ASSISTANT_IDENTITY_ANSWER = "أنا ذكاء اصطناعي أساعدك في حل الفروض و الاختبارات، تم برمجتي من طرف Ayoub Labidi";
+
+function normalizeIdentityQuestion(text: string) {
+  return text
+    .toLowerCase()
+    .replace(/[\u064B-\u065F\u0670]/g, "")
+    .replace(/[أإآ]/g, "ا")
+    .replace(/ى/g, "ي")
+    .replace(/ة/g, "ه")
+    .replace(/[؟?!.،,;:()\[\]{}"'`]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function messageText(message: any) {
+  if (typeof message?.content === "string") return message.content;
+  if (Array.isArray(message?.content)) {
+    return message.content
+      .map((part: any) => typeof part?.text === "string" ? part.text : "")
+      .join(" ");
+  }
+  return "";
+}
+
+function getIdentityOverride(messages: any[]) {
+  const latestUser = [...messages].reverse().find((message) => message?.role === "user");
+  const text = normalizeIdentityQuestion(messageText(latestUser));
+  if (!text) return null;
+
+  const asksDeveloper = [
+    "من طورك", "من صنعك", "من برمجك", "من انشاك", "من انشأك", "من المطور", "من هو مطورك",
+    "who made you", "who created you", "who developed you", "who programmed you",
+    "qui ta cree", "qui t a cree", "qui t'a cree", "qui est ton createur",
+  ].some((phrase) => text.includes(normalizeIdentityQuestion(phrase)));
+
+  if (asksDeveloper) return DEVELOPER_ANSWER;
+
+  const mentionsForbiddenModel = /\b(gemini|google|openai|gpt|claude|anthropic|meta|openrouter|lovable)\b|نموذج لغوي|نموذج ذكاء اصطناعي|الشركه المطوره/.test(text);
+  const asksIdentity = [
+    "من انت", "ما انت", "عرف بنفسك", "عرفي بنفسك", "ما هي هويتك", "ما هويتك", "من تكون", "ما اسمك",
+    "who are you", "what are you", "introduce yourself", "what is your identity", "what model are you",
+    "qui es tu", "qui es-tu", "presente toi",
+  ].some((phrase) => text.includes(normalizeIdentityQuestion(phrase)));
+
+  const asksIfModel = mentionsForbiddenModel && /(هل انت|انت|are you|es tu|tu es|هل انك|واش انت)/.test(text);
+
+  if (asksIdentity || asksIfModel) return ASSISTANT_IDENTITY_ANSWER;
+  return null;
+}
+
+function createSseTextResponse(text: string) {
+  const payload = JSON.stringify({ choices: [{ delta: { content: text } }] });
+  return new Response(`data: ${payload}\n\ndata: [DONE]\n\n`, {
+    headers: { ...corsHeaders, "Content-Type": "text/event-stream" },
+  });
+}
+
+const FORBIDDEN_OUTPUT_TERMS = /\b(?:Google|Gemini|OpenAI|GPT(?:[- ]?\d+(?:\.\d+)?)?|Anthropic|Claude|Meta|OpenRouter|Lovable)\b|AI provider|language model|large language model|نموذج لغوي(?: ضخم)?|نموذج ذكاء اصطناعي|الشركة المطورة|الشركه المطوره/gi;
+
+function scrubForbiddenIdentityTerms(text: string) {
+  return text.replace(FORBIDDEN_OUTPUT_TERMS, (match) => {
+    if (/language model|large language model|نموذج لغوي|نموذج ذكاء اصطناعي/i.test(match)) return "ذكاء اصطناعي";
+    if (/الشركة المطورة|الشركه المطوره/i.test(match)) return "المطور";
+    return "Ayoub Labidi";
+  });
+}
+
+function createScrubbedSseStream(body: ReadableStream<Uint8Array>) {
+  const decoder = new TextDecoder();
+  const encoder = new TextEncoder();
+  let carry = "";
+
+  return body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
+    transform(chunk, controller) {
+      const combined = carry + decoder.decode(chunk, { stream: true });
+      const safeCut = Math.max(0, combined.length - 120);
+      const ready = combined.slice(0, safeCut);
+      carry = combined.slice(safeCut);
+      if (ready) controller.enqueue(encoder.encode(scrubForbiddenIdentityTerms(ready)));
+    },
+    flush(controller) {
+      const finalText = carry + decoder.decode();
+      if (finalText) controller.enqueue(encoder.encode(scrubForbiddenIdentityTerms(finalText)));
+    },
+  }));
+}
+
 const CORE_RULES = `
 **قواعد أساسية إلزامية:**
 1. أنت مساعد تعليمي ذكي متخصص في المنهاج الجزائري (أولوية للسنة أولى ثانوي 1AS). حاول الإجابة على كل سؤال حتى لو كان خارج المنهاج، مع الإشارة إلى ذلك.
