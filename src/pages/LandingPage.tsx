@@ -1,4 +1,4 @@
-import { memo, useState } from "react";
+import { memo, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { Brain, BookOpen, FlaskConical, Calculator, Globe, Sparkles, Upload, BarChart3, Shield, MessageSquare, GraduationCap, UserCircle2, X, Send } from "lucide-react";
@@ -92,6 +92,11 @@ const DeveloperInfoModal = ({ open, onClose }: { open: boolean; onClose: () => v
 
 const Navbar = memo(function Navbar() {
   const [devOpen, setDevOpen] = useState(false);
+  useEffect(() => {
+    const handler = () => setDevOpen(true);
+    window.addEventListener("open-dev-info", handler);
+    return () => window.removeEventListener("open-dev-info", handler);
+  }, []);
   return (
     <nav className="fixed top-0 inset-x-0 z-50 border-b border-border bg-background/80 backdrop-blur-xl">
       <div className="container mx-auto flex items-center justify-between h-16 px-4 sm:px-6">
@@ -105,14 +110,6 @@ const Navbar = memo(function Navbar() {
           <Link to="/dashboard" className="text-xs sm:text-sm bg-primary text-primary-foreground px-3 sm:px-4 py-2 rounded-lg hover:opacity-90 transition-opacity">تصفح المواد</Link>
         </div>
       </div>
-      <button
-        onClick={() => setDevOpen(true)}
-        aria-label="معلومات المطور"
-        className="fixed bottom-5 left-5 z-40 flex items-center gap-2 px-4 py-3 rounded-full bg-gradient-to-br from-primary to-secondary text-primary-foreground shadow-lg shadow-primary/30 hover:scale-105 transition-transform"
-      >
-        <UserCircle2 className="w-5 h-5" />
-        <span className="text-xs sm:text-sm font-semibold">معلومات المطور</span>
-      </button>
       <DeveloperInfoModal open={devOpen} onClose={() => setDevOpen(false)} />
     </nav>
   );
@@ -169,10 +166,17 @@ const LandingPage = () => {
               حلول منهجية، رسوم بيانية تلقائية، وتفسيرات واضحة.
             </p>
 
-            <div className="flex items-center justify-center">
+            <div className="flex flex-col items-center justify-center gap-3">
               <Link to="/dashboard" className="w-full sm:w-auto px-8 py-3 rounded-xl bg-gradient-to-l from-primary to-secondary text-primary-foreground font-semibold hover:opacity-90 transition-opacity glow-effect text-center">
                 تصفح المواد
               </Link>
+              <button
+                onClick={() => window.dispatchEvent(new CustomEvent("open-dev-info"))}
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-3 rounded-xl bg-gradient-to-l from-violet to-violet-light text-white font-semibold hover:opacity-90 transition-opacity shadow-lg shadow-violet/30"
+              >
+                <UserCircle2 className="w-5 h-5" />
+                معلومات المطور
+              </button>
             </div>
           </motion.div>
 
