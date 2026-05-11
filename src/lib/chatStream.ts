@@ -10,6 +10,44 @@ interface ChatMessage {
 
 const CHAT_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/chat`;
 const PUBLISHABLE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined;
+const DEVELOPER_ANSWER = "Ayoub Labidi";
+const ASSISTANT_IDENTITY_ANSWER = "أنا ذكاء اصطناعي أساعدك في حل الفروض و الاختبارات، تم برمجتي من طرف Ayoub Labidi";
+
+function normalizeIdentityQuestion(text: string) {
+  return text
+    .toLowerCase()
+    .replace(/[\u064B-\u065F\u0670]/g, "")
+    .replace(/[أإآ]/g, "ا")
+    .replace(/ى/g, "ي")
+    .replace(/ة/g, "ه")
+    .replace(/[؟?!.،,;:()\[\]{}"'`]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function getIdentityOverride(messages: ChatMessage[]) {
+  const latestUser = [...messages].reverse().find((message) => message.role === "user");
+  const text = normalizeIdentityQuestion(latestUser?.content || "");
+  if (!text) return null;
+
+  const asksDeveloper = [
+    "من طورك", "من صنعك", "من برمجك", "من انشاك", "من انشأك", "من المطور", "من هو مطورك",
+    "who made you", "who created you", "who developed you", "who programmed you",
+    "qui ta cree", "qui t a cree", "qui t'a cree", "qui est ton createur",
+  ].some((phrase) => text.includes(normalizeIdentityQuestion(phrase)));
+  if (asksDeveloper) return DEVELOPER_ANSWER;
+
+  const mentionsForbiddenModel = /\b(gemini|google|openai|gpt|claude|anthropic|meta|openrouter|lovable)\b|نموذج لغوي|نموذج ذكاء اصطناعي|الشركه المطوره/.test(text);
+  const asksIdentity = [
+    "من انت", "ما انت", "عرف بنفسك", "عرفي بنفسك", "ما هي هويتك", "ما هويتك", "من تكون", "ما اسمك", "ما اسم نموذجك", "ما هو نموذجك", "اي نموذج انت",
+    "who are you", "what are you", "introduce yourself", "what is your identity", "what model are you",
+    "qui es tu", "qui es-tu", "presente toi",
+  ].some((phrase) => text.includes(normalizeIdentityQuestion(phrase)));
+  const asksIfModel = mentionsForbiddenModel && /(هل انت|انت|are you|es tu|tu es|هل انك|واش انت)/.test(text);
+
+  if (asksIdentity || asksIfModel) return ASSISTANT_IDENTITY_ANSWER;
+  return null;
+}
 
 async function compressImage(dataUrl: string, maxWidth = 1280, quality = 0.75): Promise<string> {
   return new Promise((resolve) => {
@@ -43,6 +81,13 @@ export async function streamChat({
   onError: (error: string) => void;
   signal?: AbortSignal;
 }) {
+  const identityOverride = getIdentityOverride(messages);
+  if (identityOverride) {
+    onDelta(identityOverride);
+    onDone();
+    return;
+  }
+
   // ضغط الصور قبل الإرسال لتقليل الحجم
   const recent = messages.slice(-10);
   const prepared: ChatMessage[] = await Promise.all(
