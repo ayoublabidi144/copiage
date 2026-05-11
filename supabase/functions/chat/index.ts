@@ -1194,13 +1194,24 @@ serve(async (req) => {
       }
     }
 
-    // === Fallback model chain — keeps the same response style across providers ===
+    // === سلسلة نماذج احتياطية موسّعة — نفس نظام الـ system prompt مطبّق على جميع النماذج
+    // عند فشل أي نموذج (429/402/5xx) نمرّ تلقائياً للنموذج التالي دون توقف الموقع.
+    // الترتيب: الأسرع والأرخص أولاً، ثم الأقوى كاحتياط نهائي.
     const FALLBACK_MODELS = [
       "google/gemini-3-flash-preview",
+      "google/gemini-3.1-flash-lite-preview",
       "google/gemini-2.5-flash",
-      "google/gemini-2.5-pro",
+      "google/gemini-2.5-flash-lite",
       "openai/gpt-5-mini",
+      "openai/gpt-5-nano",
+      "openai/gpt-5.4-mini",
+      "openai/gpt-5.4-nano",
+      "google/gemini-3.1-pro-preview",
+      "google/gemini-2.5-pro",
       "openai/gpt-5",
+      "openai/gpt-5.2",
+      "openai/gpt-5.4",
+      "openai/gpt-5.5",
     ];
 
     let response: Response | null = null;
