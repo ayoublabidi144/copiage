@@ -21,7 +21,7 @@ const DeveloperInfoModal = ({ open, onClose }: { open: boolean; onClose: () => v
           exit={{ opacity: 0, scale: 0.95, y: 10 }}
           transition={{ type: "spring", damping: 22, stiffness: 280 }}
           onClick={(e) => e.stopPropagation()}
-          className="relative w-full max-w-sm sm:max-w-md max-h-[88vh] overflow-y-auto overscroll-contain rounded-2xl sm:rounded-3xl border border-border bg-card p-5 sm:p-7 shadow-2xl"
+          className="relative w-[92%] max-w-sm rounded-2xl border border-border bg-card p-5 shadow-2xl my-auto"
         >
           <div className="pointer-events-none absolute -top-20 -right-20 w-40 h-40 bg-primary/20 rounded-full blur-3xl" />
           <div className="pointer-events-none absolute -bottom-20 -left-20 w-40 h-40 bg-secondary/20 rounded-full blur-3xl" />
@@ -102,16 +102,17 @@ const Navbar = memo(function Navbar() {
           <span className="text-base sm:text-lg font-bold gradient-text">EduDZ AI Pro</span>
         </Link>
         <div className="flex items-center gap-2 sm:gap-3">
-          <button
-            onClick={() => setDevOpen(true)}
-            className="inline-flex items-center gap-1.5 text-xs sm:text-sm border border-border bg-background/60 hover:bg-muted hover:border-primary/50 transition-all px-3 py-2 rounded-lg text-foreground"
-          >
-            <UserCircle2 className="w-4 h-4" />
-            <span className="hidden xs:inline sm:inline">معلومات المطور</span>
-          </button>
           <Link to="/dashboard" className="text-xs sm:text-sm bg-primary text-primary-foreground px-3 sm:px-4 py-2 rounded-lg hover:opacity-90 transition-opacity">تصفح المواد</Link>
         </div>
       </div>
+      <button
+        onClick={() => setDevOpen(true)}
+        aria-label="معلومات المطور"
+        className="fixed bottom-5 left-5 z-40 flex items-center gap-2 px-4 py-3 rounded-full bg-gradient-to-br from-primary to-secondary text-primary-foreground shadow-lg shadow-primary/30 hover:scale-105 transition-transform"
+      >
+        <UserCircle2 className="w-5 h-5" />
+        <span className="text-xs sm:text-sm font-semibold">معلومات المطور</span>
+      </button>
       <DeveloperInfoModal open={devOpen} onClose={() => setDevOpen(false)} />
     </nav>
   );
