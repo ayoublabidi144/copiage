@@ -1287,6 +1287,11 @@ serve(async (req) => {
       }
     }
 
+    const identityOverride = getIdentityOverride(aiMessages);
+    if (identityOverride) {
+      return createSseTextResponse(identityOverride);
+    }
+
     // === سلسلة نماذج احتياطية موسّعة — نفس نظام الـ system prompt مطبّق على جميع النماذج
     // عند فشل أي نموذج (429/402/5xx) نمرّ تلقائياً للنموذج التالي دون توقف الموقع.
     // الترتيب: الأسرع والأرخص أولاً، ثم الأقوى كاحتياط نهائي.
@@ -1359,7 +1364,7 @@ serve(async (req) => {
       });
     }
 
-    return new Response(response.body, {
+    return new Response(createScrubbedSseStream(response.body!), {
       headers: { ...corsHeaders, "Content-Type": "text/event-stream" },
     });
   } catch (e) {
