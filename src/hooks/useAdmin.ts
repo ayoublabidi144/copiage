@@ -17,7 +17,7 @@ export function useAdmin() {
     }
     (async () => {
       try {
-        const { data, error } = await supabase.rpc("is_admin", { _uid: user.id });
+        const { data, error } = await (supabase.rpc as any)("is_admin", { _uid: user.id });
         if (!active) return;
         if (error) {
           console.error("[useAdmin] rpc error:", error);

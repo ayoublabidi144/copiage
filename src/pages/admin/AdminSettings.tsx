@@ -23,7 +23,7 @@ const AdminSettings = () => {
   const [testing, setTesting] = useState(false);
 
   const refresh = async () => {
-    const { data, error } = await supabase
+    const { data, error } = await (supabase as any)
       .from("ai_settings")
       .select("gemini_api_key,last_status")
       .eq("id", 1)
@@ -52,7 +52,7 @@ const AdminSettings = () => {
     }
     setSaving(true);
     try {
-      const { error } = await supabase
+      const { error } = await (supabase as any)
         .from("ai_settings")
         .upsert({
           id: 1,
