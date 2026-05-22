@@ -107,7 +107,7 @@ const Navbar = memo(function Navbar() {
           <span className="text-base sm:text-lg font-bold gradient-text">EduDZ AI Pro</span>
         </Link>
         <div className="flex items-center gap-2 sm:gap-3">
-          <Link to="/dashboard" className="text-xs sm:text-sm bg-primary text-primary-foreground px-3 sm:px-4 py-2 rounded-lg hover:opacity-90 transition-opacity">تصفح المواد</Link>
+          <Link to="/subjects" className="text-xs sm:text-sm bg-primary text-primary-foreground px-3 sm:px-4 py-2 rounded-lg hover:opacity-90 transition-opacity">تصفح المواد</Link>
         </div>
       </div>
       <DeveloperInfoModal open={devOpen} onClose={() => setDevOpen(false)} />
@@ -167,7 +167,7 @@ const LandingPage = () => {
             </p>
 
             <div className="flex flex-col items-center justify-center gap-3">
-              <Link to="/dashboard" className="w-full sm:w-auto px-8 py-3 rounded-xl bg-gradient-to-l from-primary to-secondary text-primary-foreground font-semibold hover:opacity-90 transition-opacity glow-effect text-center">
+              <Link to="/subjects" className="w-full sm:w-auto px-8 py-3 rounded-xl bg-gradient-to-l from-primary to-secondary text-primary-foreground font-semibold hover:opacity-90 transition-opacity glow-effect text-center">
                 تصفح المواد
               </Link>
               <button
@@ -183,7 +183,7 @@ const LandingPage = () => {
           {/* Branch Selection */}
           <motion.div className="mt-14 sm:mt-20 grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6 max-w-2xl mx-auto"
             initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, delay: 0.3 }}>
-            <Link to="/dashboard?branch=science" className="group relative rounded-2xl border border-border bg-card p-6 sm:p-8 text-center card-hover overflow-hidden">
+            <Link to="/subjects?branch=science" className="group relative rounded-2xl border border-border bg-card p-6 sm:p-8 text-center card-hover overflow-hidden">
               <div className="absolute inset-0 bg-gradient-to-br from-primary/5 to-cyan-light/5 opacity-0 group-hover:opacity-100 transition-opacity" />
               <div className="relative z-10">
                 <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-primary to-cyan-light flex items-center justify-center mx-auto mb-4">
@@ -199,7 +199,7 @@ const LandingPage = () => {
               </div>
             </Link>
 
-            <Link to="/dashboard?branch=literature" className="group relative rounded-2xl border border-border bg-card p-6 sm:p-8 text-center card-hover overflow-hidden">
+            <Link to="/subjects?branch=literature" className="group relative rounded-2xl border border-border bg-card p-6 sm:p-8 text-center card-hover overflow-hidden">
               <div className="absolute inset-0 bg-gradient-to-br from-violet/5 to-violet-light/5 opacity-0 group-hover:opacity-100 transition-opacity" />
               <div className="relative z-10">
                 <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-violet to-violet-light flex items-center justify-center mx-auto mb-4">
@@ -271,7 +271,7 @@ const LandingPage = () => {
             viewport={{ once: true }} className="max-w-xl mx-auto">
             <h2 className="text-2xl sm:text-3xl font-bold mb-4">اكتشف <span className="gradient-text">موادك</span> الآن</h2>
             <p className="text-muted-foreground mb-8">تصفح جميع المواد وابدأ رحلتك التعليمية مع مساعدك الذكي</p>
-            <Link to="/dashboard" className="inline-flex items-center gap-2 px-8 py-3 rounded-xl bg-gradient-to-l from-primary to-secondary text-primary-foreground font-semibold hover:opacity-90 transition-opacity glow-effect">
+            <Link to="/subjects" className="inline-flex items-center gap-2 px-8 py-3 rounded-xl bg-gradient-to-l from-primary to-secondary text-primary-foreground font-semibold hover:opacity-90 transition-opacity glow-effect">
               تصفح المواد
             </Link>
           </motion.div>
