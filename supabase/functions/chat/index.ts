@@ -1294,6 +1294,27 @@ serve(async (req) => {
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY is not configured");
 
+    // === User-provided Gemini API key (admin-configured) ===
+    // قراءة المفتاح من قاعدة البيانات بصلاحية service role.
+    // يبقى المفتاح خادمياً فقط ولا يصل أبداً للواجهة.
+    let userGeminiKey: string | null = null;
+    try {
+      const supaUrl = Deno.env.get("SUPABASE_URL");
+      const serviceRole = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+      if (supaUrl && serviceRole) {
+        const admin = createClient(supaUrl, serviceRole);
+        const { data: settings } = await admin
+          .from("ai_settings")
+          .select("gemini_api_key")
+          .eq("id", 1)
+          .maybeSingle();
+        const k = (settings as any)?.gemini_api_key;
+        if (typeof k === "string" && k.trim().length > 10) userGeminiKey = k.trim();
+      }
+    } catch (e) {
+      console.error("ai_settings read failed:", e);
+    }
+
     const normalizedSubject = SUBJECT_ALIASES[subject] || subject;
     const systemPrompt = subjectPrompts[normalizedSubject] || subjectPrompts[subject] || subjectPrompts.math;
 
@@ -1322,6 +1343,25 @@ serve(async (req) => {
     const identityOverride = getIdentityOverride(aiMessages);
     if (identityOverride) {
       return createSseTextResponse(identityOverride);
+    }
+
+    // === محاولة استخدام Gemini مباشرة بمفتاح المستخدم (إن وُجد) ===
+    if (userGeminiKey) {
+      try {
+        const geminiResp = await callGeminiDirect(aiMessages, userGeminiKey);
+        if (geminiResp) {
+          // تحديث حالة "ok" بشكل أفضل-جهد
+          try {
+            const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+            admin.from("ai_settings").update({ last_status: "ok" }).eq("id", 1).then(() => {});
+          } catch { /* ignore */ }
+          return new Response(createScrubbedSseStream(geminiResp), {
+            headers: { ...corsHeaders, "Content-Type": "text/event-stream" },
+          });
+        }
+      } catch (e) {
+        console.error("Gemini direct call failed, falling back:", e);
+      }
     }
 
     // === سلسلة نماذج احتياطية موسّعة — نفس نظام الـ system prompt مطبّق على جميع النماذج
