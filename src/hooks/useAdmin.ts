@@ -1,0 +1,41 @@
+import { useEffect, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
+
+export function useAdmin() {
+  const { user, loading: authLoading } = useAuth();
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    if (authLoading) return;
+    if (!user) {
+      setIsAdmin(false);
+      setLoading(false);
+      return;
+    }
+    (async () => {
+      try {
+        const { data, error } = await supabase.rpc("is_admin", { _uid: user.id });
+        if (!active) return;
+        if (error) {
+          console.error("[useAdmin] rpc error:", error);
+          setIsAdmin(false);
+        } else {
+          setIsAdmin(Boolean(data));
+        }
+      } catch (e) {
+        console.error("[useAdmin] failed:", e);
+        if (active) setIsAdmin(false);
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [user, authLoading]);
+
+  return { isAdmin, loading: loading || authLoading, user };
+}
