@@ -176,6 +176,93 @@ function createScrubbedSseStream(body: ReadableStream<Uint8Array>) {
   }));
 }
 
+// === تحويل رسائل OpenAI إلى تنسيق Gemini واستدعاؤها مباشرة ببث SSE متوافق ===
+function openAiMessagesToGemini(messages: any[]): { contents: any[]; systemInstruction?: any } {
+  let systemInstruction: any | undefined;
+  const contents: any[] = [];
+  for (const m of messages) {
+    if (m.role === "system") {
+      const txt = typeof m.content === "string" ? m.content : "";
+      if (txt) systemInstruction = { role: "system", parts: [{ text: txt }] };
+      continue;
+    }
+    const role = m.role === "assistant" ? "model" : "user";
+    const parts: any[] = [];
+    if (typeof m.content === "string") {
+      if (m.content) parts.push({ text: m.content });
+    } else if (Array.isArray(m.content)) {
+      for (const c of m.content) {
+        if (c?.type === "text" && c.text) parts.push({ text: c.text });
+        else if (c?.type === "image_url" && c.image_url?.url) {
+          const url: string = c.image_url.url;
+          const mat = /^data:(image\/[a-zA-Z+]+);base64,(.+)$/.exec(url);
+          if (mat) parts.push({ inline_data: { mime_type: mat[1], data: mat[2] } });
+        }
+      }
+    }
+    if (parts.length) contents.push({ role, parts });
+  }
+  return { contents, systemInstruction };
+}
+
+async function callGeminiDirect(messages: any[], apiKey: string): Promise<Response | null> {
+  const { contents, systemInstruction } = openAiMessagesToGemini(messages);
+  const body: any = { contents };
+  if (systemInstruction) body.systemInstruction = systemInstruction;
+
+  const r = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:streamGenerateContent?alt=sse&key=${encodeURIComponent(apiKey)}`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    },
+  );
+  if (!r.ok || !r.body) {
+    console.error("Gemini direct failed:", r.status, await r.text().catch(() => ""));
+    return null;
+  }
+
+  // تحويل بث Gemini SSE إلى تنسيق OpenAI delta SSE المتوقع من الواجهة
+  const decoder = new TextDecoder();
+  const encoder = new TextEncoder();
+  let buffer = "";
+
+  const transformed = r.body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
+    transform(chunk, controller) {
+      buffer += decoder.decode(chunk, { stream: true });
+      let idx: number;
+      while ((idx = buffer.indexOf("\n")) !== -1) {
+        let line = buffer.slice(0, idx);
+        buffer = buffer.slice(idx + 1);
+        if (line.endsWith("\r")) line = line.slice(0, -1);
+        if (!line.startsWith("data:")) continue;
+        const jsonStr = line.slice(5).trim();
+        if (!jsonStr || jsonStr === "[DONE]") continue;
+        try {
+          const parsed = JSON.parse(jsonStr);
+          const parts = parsed?.candidates?.[0]?.content?.parts;
+          if (Array.isArray(parts)) {
+            for (const p of parts) {
+              if (typeof p?.text === "string" && p.text) {
+                const openaiChunk = {
+                  choices: [{ delta: { content: p.text } }],
+                };
+                controller.enqueue(encoder.encode(`data: ${JSON.stringify(openaiChunk)}\n\n`));
+              }
+            }
+          }
+        } catch { /* ignore partial */ }
+      }
+    },
+    flush(controller) {
+      controller.enqueue(encoder.encode("data: [DONE]\n\n"));
+    },
+  }));
+
+  return new Response(transformed);
+}
+
 const CORE_RULES = `
 **قواعد أساسية إلزامية:**
 1. أنت مساعد تعليمي ذكي متخصص في المنهاج الجزائري (أولوية للسنة أولى ثانوي 1AS). حاول الإجابة على كل سؤال حتى لو كان خارج المنهاج، مع الإشارة إلى ذلك.
@@ -1294,6 +1381,27 @@ serve(async (req) => {
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY is not configured");
 
+    // === User-provided Gemini API key (admin-configured) ===
+    // قراءة المفتاح من قاعدة البيانات بصلاحية service role.
+    // يبقى المفتاح خادمياً فقط ولا يصل أبداً للواجهة.
+    let userGeminiKey: string | null = null;
+    try {
+      const supaUrl = Deno.env.get("SUPABASE_URL");
+      const serviceRole = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+      if (supaUrl && serviceRole) {
+        const admin = createClient(supaUrl, serviceRole);
+        const { data: settings } = await admin
+          .from("ai_settings")
+          .select("gemini_api_key")
+          .eq("id", 1)
+          .maybeSingle();
+        const k = (settings as any)?.gemini_api_key;
+        if (typeof k === "string" && k.trim().length > 10) userGeminiKey = k.trim();
+      }
+    } catch (e) {
+      console.error("ai_settings read failed:", e);
+    }
+
     const normalizedSubject = SUBJECT_ALIASES[subject] || subject;
     const systemPrompt = subjectPrompts[normalizedSubject] || subjectPrompts[subject] || subjectPrompts.math;
 
@@ -1322,6 +1430,25 @@ serve(async (req) => {
     const identityOverride = getIdentityOverride(aiMessages);
     if (identityOverride) {
       return createSseTextResponse(identityOverride);
+    }
+
+    // === محاولة استخدام Gemini مباشرة بمفتاح المستخدم (إن وُجد) ===
+    if (userGeminiKey) {
+      try {
+        const geminiResp = await callGeminiDirect(aiMessages, userGeminiKey);
+        if (geminiResp) {
+          // تحديث حالة "ok" بشكل أفضل-جهد
+          try {
+            const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+            admin.from("ai_settings").update({ last_status: "ok" }).eq("id", 1).then(() => {});
+          } catch { /* ignore */ }
+          return new Response(createScrubbedSseStream(geminiResp), {
+            headers: { ...corsHeaders, "Content-Type": "text/event-stream" },
+          });
+        }
+      } catch (e) {
+        console.error("Gemini direct call failed, falling back:", e);
+      }
     }
 
     // === سلسلة نماذج احتياطية موسّعة — نفس نظام الـ system prompt مطبّق على جميع النماذج

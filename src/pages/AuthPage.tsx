@@ -35,7 +35,7 @@ const ALLOWED_REDIRECT_ORIGINS = new Set([
   "https://id-preview--a3b12522-f7bf-4985-b4f5-58348a151c35.lovable.app",
 ]);
 
-const getCallbackUri = (next = "/dashboard") => {
+const getCallbackUri = (next = "/subjects") => {
   if (ALLOWED_REDIRECT_ORIGINS.has(window.location.origin)) {
     return `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`;
   }
@@ -45,7 +45,7 @@ const getCallbackUri = (next = "/dashboard") => {
   )}`;
 };
 
-const getGoogleRedirectUri = () => getCallbackUri("/dashboard");
+const getGoogleRedirectUri = () => getCallbackUri("/subjects");
 
 const waitForStoredSession = async (attempts = 8) => {
   for (let attempt = 0; attempt < attempts; attempt += 1) {
@@ -69,7 +69,7 @@ const AuthPage = () => {
   const [password, setPassword] = useState("");
 
   useEffect(() => {
-    if (!loading && user) navigate("/dashboard", { replace: true });
+    if (!loading && user) navigate("/subjects", { replace: true });
   }, [user, loading, navigate]);
 
   const handleGoogle = async () => {
@@ -89,7 +89,7 @@ const AuthPage = () => {
       }
       if (result.redirected) return;
       await supabase.auth.setSession(result.tokens);
-      navigate("/dashboard", { replace: true });
+      navigate("/subjects", { replace: true });
     } catch {
       toast.error("حدث خطأ غير متوقع");
       setGoogleBusy(false);
@@ -161,7 +161,7 @@ const AuthPage = () => {
       email: parsed.data.email,
       password: parsed.data.password,
       options: {
-        emailRedirectTo: getCallbackUri("/dashboard"),
+        emailRedirectTo: getCallbackUri("/subjects"),
         data: {
           username: parsed.data.username,
           full_name: parsed.data.username,
@@ -180,7 +180,7 @@ const AuthPage = () => {
       return;
     }
     toast.success("تم إنشاء الحساب بنجاح");
-    navigate("/dashboard", { replace: true });
+    navigate("/subjects", { replace: true });
   };
 
   return (

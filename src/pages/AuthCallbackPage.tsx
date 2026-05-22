@@ -13,7 +13,7 @@ const ALLOWED_FORWARD_HOSTS = new Set([
 ]);
 
 const getSafePath = (value: string | null) => {
-  if (!value || !value.startsWith("/") || value.startsWith("//")) return "/dashboard";
+  if (!value || !value.startsWith("/") || value.startsWith("//")) return "/subjects";
   return value;
 };
 

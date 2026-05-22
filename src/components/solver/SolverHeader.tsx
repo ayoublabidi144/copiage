@@ -32,7 +32,7 @@ const SolverHeader = ({ subject, onToggleSidebar }: SolverHeaderProps) => {
     <header className="border-b border-border bg-background/80 backdrop-blur-xl sticky top-0 z-50">
       <div className="container mx-auto flex items-center justify-between h-14 px-4 sm:px-6">
         <div className="flex items-center gap-3">
-          <Link to="/dashboard" className="text-muted-foreground hover:text-foreground transition-colors">
+          <Link to="/subjects" className="text-muted-foreground hover:text-foreground transition-colors">
             <ArrowRight className="w-5 h-5" />
           </Link>
           <div className="flex items-center gap-2">
