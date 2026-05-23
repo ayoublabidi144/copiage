@@ -1,4 +1,4 @@
-import { Link, Navigate, NavLink, Outlet, useLocation } from "react-router-dom";
+import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { Loader2, LayoutDashboard, Settings, LogOut, Home } from "lucide-react";
 import { useAdmin } from "@/hooks/useAdmin";
 import { useAuth } from "@/hooks/useAuth";
@@ -7,6 +7,12 @@ const AdminLayout = () => {
   const { isAdmin, loading, user } = useAdmin();
   const { signOut } = useAuth();
   const location = useLocation();
+  const navigate = useNavigate();
+
+  const handleSignOut = async () => {
+    await signOut();
+    navigate("/", { replace: true });
+  };
 
   if (loading) {
     return (
@@ -74,7 +80,7 @@ const AdminLayout = () => {
               <Home className="w-4 h-4" /> تصفح المواد
             </Link>
             <button
-              onClick={() => signOut()}
+              onClick={handleSignOut}
               className={`${navItem} w-full hover:bg-destructive/10 text-destructive`}
             >
               <LogOut className="w-4 h-4" /> تسجيل الخروج
