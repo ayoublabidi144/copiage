@@ -2,6 +2,11 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 
+type AdminRpc = (fn: "is_admin", args: { _uid: string }) => Promise<{
+  data: boolean | null;
+  error: { message?: string } | null;
+}>;
+
 export function useAdmin() {
   const { user, loading: authLoading } = useAuth();
   const [isAdmin, setIsAdmin] = useState(false);
@@ -18,7 +23,8 @@ export function useAdmin() {
     }
     (async () => {
       try {
-        const { data, error } = await (supabase.rpc as any)("is_admin", { _uid: user.id });
+        const callAdminRpc = supabase.rpc as unknown as AdminRpc;
+        const { data, error } = await callAdminRpc("is_admin", { _uid: user.id });
         if (!active) return;
         if (error) {
           console.error("[useAdmin] rpc error:", error);
