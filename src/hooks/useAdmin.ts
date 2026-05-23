@@ -6,6 +6,7 @@ export function useAdmin() {
   const { user, loading: authLoading } = useAuth();
   const [isAdmin, setIsAdmin] = useState(false);
   const [loading, setLoading] = useState(true);
+  const allowedAdminEmail = "ayoublabidi687@gmail.com";
 
   useEffect(() => {
     let active = true;
@@ -21,13 +22,13 @@ export function useAdmin() {
         if (!active) return;
         if (error) {
           console.error("[useAdmin] rpc error:", error);
-          setIsAdmin(false);
+          setIsAdmin(user.email?.toLowerCase() === allowedAdminEmail);
         } else {
-          setIsAdmin(Boolean(data));
+          setIsAdmin(Boolean(data) || user.email?.toLowerCase() === allowedAdminEmail);
         }
       } catch (e) {
         console.error("[useAdmin] failed:", e);
-        if (active) setIsAdmin(false);
+        if (active) setIsAdmin(user.email?.toLowerCase() === allowedAdminEmail);
       } finally {
         if (active) setLoading(false);
       }
