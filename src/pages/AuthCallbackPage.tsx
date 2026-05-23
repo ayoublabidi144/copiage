@@ -5,6 +5,9 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 
 const ALLOWED_FORWARD_HOSTS = new Set([
+  "copiage.lovable.app",
+  "id-preview--70b65aff-ac18-43d8-87b7-e0c6718a9bf3.lovable.app",
+  "70b65aff-ac18-43d8-87b7-e0c6718a9bf3.lovableproject.com",
   "edudzai2.vercel.app",
   "edudzai2.lovable.app",
   "id-preview--a3b12522-f7bf-4985-b4f5-58348a151c35.lovable.app",
