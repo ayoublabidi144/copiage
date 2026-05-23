@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Brain, Loader2, Mail, Lock, User as UserIcon } from "lucide-react";
 import { toast } from "sonner";
 import { z } from "zod";
-import { createLovableAuth } from "@lovable.dev/cloud-auth-js";
 import { supabase } from "@/integrations/supabase/client";
+import { lovable } from "@/integrations/lovable";
 import { useAuth } from "@/hooks/useAuth";
 
 const GoogleIcon = () => (
@@ -26,26 +26,14 @@ const signUpSchema = z.object({
 
 type Mode = "signin" | "signup";
 
-const PROJECT_ID = "a3b12522-f7bf-4985-b4f5-58348a151c35";
-const OAUTH_BROKER_URL = "https://oauth.lovable.app/initiate";
-const PUBLISHED_ORIGIN = "https://edudzai2.lovable.app";
-const googleAuth = createLovableAuth({ oauthBrokerUrl: OAUTH_BROKER_URL });
-const ALLOWED_REDIRECT_ORIGINS = new Set([
-  PUBLISHED_ORIGIN,
-  "https://id-preview--a3b12522-f7bf-4985-b4f5-58348a151c35.lovable.app",
-]);
-
-const getCallbackUri = (next = "/subjects") => {
-  if (ALLOWED_REDIRECT_ORIGINS.has(window.location.origin)) {
-    return `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`;
-  }
-  // على Vercel أو أي دومين خارجي: مرّر عبر الدومين المنشور المعتمد
-  return `${PUBLISHED_ORIGIN}/auth/callback?return_to=${encodeURIComponent(
-    `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`
-  )}`;
+const getSafePath = (value: string | null) => {
+  if (!value || !value.startsWith("/") || value.startsWith("//")) return "/subjects";
+  if (value.startsWith("/auth")) return "/subjects";
+  return value;
 };
 
-const getGoogleRedirectUri = () => getCallbackUri("/subjects");
+const getCallbackUri = (next = "/subjects") =>
+  `${window.location.origin}/auth/callback?next=${encodeURIComponent(getSafePath(next))}`;
 
 const waitForStoredSession = async (attempts = 8) => {
   for (let attempt = 0; attempt < attempts; attempt += 1) {
@@ -60,6 +48,8 @@ const waitForStoredSession = async (attempts = 8) => {
 const AuthPage = () => {
   const { user, loading } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const nextPath = getSafePath(searchParams.get("next"));
   const [mode, setMode] = useState<Mode>("signin");
   const [busy, setBusy] = useState(false);
   const [googleBusy, setGoogleBusy] = useState(false);
@@ -69,18 +59,15 @@ const AuthPage = () => {
   const [password, setPassword] = useState("");
 
   useEffect(() => {
-    if (!loading && user) navigate("/subjects", { replace: true });
-  }, [user, loading, navigate]);
+    if (!loading && user) navigate(nextPath, { replace: true });
+  }, [user, loading, navigate, nextPath]);
 
   const handleGoogle = async () => {
     if (googleBusy) return;
     setGoogleBusy(true);
     try {
-      const result = await googleAuth.signInWithOAuth("google", {
-        redirect_uri: getGoogleRedirectUri(),
-        extraParams: {
-          project_id: PROJECT_ID,
-        },
+      const result = await lovable.auth.signInWithOAuth("google", {
+        redirect_uri: getCallbackUri(nextPath),
       });
       if (result.error) {
         toast.error("فشل تسجيل الدخول عبر Google. حاول مرة أخرى.");
@@ -88,8 +75,7 @@ const AuthPage = () => {
         return;
       }
       if (result.redirected) return;
-      await supabase.auth.setSession(result.tokens);
-      navigate("/subjects", { replace: true });
+      navigate(nextPath, { replace: true });
     } catch {
       toast.error("حدث خطأ غير متوقع");
       setGoogleBusy(false);
@@ -143,7 +129,7 @@ const AuthPage = () => {
           name: session.user.user_metadata?.full_name || session.user.user_metadata?.name || null,
         });
         toast.success("تم تسجيل الدخول بنجاح");
-        window.location.replace(`${window.location.origin}/dashboard`);
+        window.location.replace(`${window.location.origin}${nextPath}`);
       } finally {
         setBusy(false);
       }
@@ -161,7 +147,7 @@ const AuthPage = () => {
       email: parsed.data.email,
       password: parsed.data.password,
       options: {
-        emailRedirectTo: getCallbackUri("/subjects"),
+        emailRedirectTo: getCallbackUri(nextPath),
         data: {
           username: parsed.data.username,
           full_name: parsed.data.username,
@@ -180,7 +166,7 @@ const AuthPage = () => {
       return;
     }
     toast.success("تم إنشاء الحساب بنجاح");
-    navigate("/subjects", { replace: true });
+    navigate(nextPath, { replace: true });
   };
 
   return (
