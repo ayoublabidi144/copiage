@@ -210,12 +210,8 @@ async function callGeminiDirect(messages: any[], apiKey: string): Promise<Respon
   const body: any = { contents };
   if (systemInstruction) body.systemInstruction = systemInstruction;
 
-  const isBearer = apiKey.startsWith("AQ.") || apiKey.startsWith("ya29.");
-  const url = isBearer
-    ? `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:streamGenerateContent?alt=sse`
-    : `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:streamGenerateContent?alt=sse&key=${encodeURIComponent(apiKey)}`;
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:streamGenerateContent?alt=sse&key=${encodeURIComponent(apiKey)}`;
   const headers: Record<string, string> = { "Content-Type": "application/json" };
-  if (isBearer) headers["Authorization"] = `Bearer ${apiKey}`;
   const r = await fetch(url, {
     method: "POST",
     headers,
