@@ -11,15 +11,10 @@ const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
 async function probeKey(key: string): Promise<"ok" | "invalid" | "offline"> {
   try {
-    const isBearer = key.startsWith("AQ.") || key.startsWith("ya29.");
-    const url = isBearer
-      ? `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent`
-      : `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${encodeURIComponent(key)}`;
-    const headers: Record<string, string> = { "Content-Type": "application/json" };
-    if (isBearer) headers["Authorization"] = `Bearer ${key}`;
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${encodeURIComponent(key)}`;
     const r = await fetch(url, {
       method: "POST",
-      headers,
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         contents: [{ role: "user", parts: [{ text: "ping" }] }],
         generationConfig: { maxOutputTokens: 1 },
