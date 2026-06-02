@@ -14,8 +14,7 @@ const NotFound = lazy(() => import("./pages/NotFound"));
 const AuthPage = lazy(() => import("./pages/AuthPage"));
 const AuthCallbackPage = lazy(() => import("./pages/AuthCallbackPage"));
 const AdminLayout = lazy(() => import("./pages/admin/AdminLayout"));
-const AdminOverview = lazy(() => import("./pages/admin/AdminOverview"));
-const AdminSettings = lazy(() => import("./pages/admin/AdminSettings"));
+const AdminAIMonitoring = lazy(() => import("./pages/admin/AdminAIMonitoring"));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -79,8 +78,8 @@ const AppContent = () => {
           <Route path="/auth" element={<AuthPage />} />
           <Route path="/auth/callback" element={<AuthCallbackPage />} />
           <Route path="/dashboard" element={<AdminLayout />}>
-            <Route index element={<AdminOverview />} />
-            <Route path="settings" element={<AdminSettings />} />
+            <Route index element={<AdminAIMonitoring />} />
+            <Route path="settings" element={<AdminAIMonitoring />} />
           </Route>
           <Route path="*" element={<NotFound />} />
         </Routes>
