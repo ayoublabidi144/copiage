@@ -81,6 +81,10 @@ const AppContent = () => {
             <Route index element={<AdminAIMonitoring />} />
             <Route path="settings" element={<AdminAIMonitoring />} />
           </Route>
+          <Route path="/admin" element={<AdminLayout />}>
+            <Route index element={<AdminAIMonitoring />} />
+            <Route path="ai" element={<AdminAIMonitoring />} />
+          </Route>
           <Route path="*" element={<NotFound />} />
         </Routes>
       </Suspense>
