@@ -1,5 +1,5 @@
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { Loader2, LayoutDashboard, Settings, LogOut, Home } from "lucide-react";
+import { Loader2, Activity, LogOut, Home } from "lucide-react";
 import { useAdmin } from "@/hooks/useAdmin";
 import { useAuth } from "@/hooks/useAuth";
 
@@ -66,15 +66,7 @@ const AdminLayout = () => {
                 `${navItem} ${isActive ? "bg-primary text-primary-foreground" : "hover:bg-muted text-muted-foreground"}`
               }
             >
-              <LayoutDashboard className="w-4 h-4" /> نظرة عامة
-            </NavLink>
-            <NavLink
-              to="/dashboard/settings"
-              className={({ isActive }) =>
-                `${navItem} ${isActive ? "bg-primary text-primary-foreground" : "hover:bg-muted text-muted-foreground"}`
-              }
-            >
-              <Settings className="w-4 h-4" /> الإعدادات
+              <Activity className="w-4 h-4" /> مراقبة الذكاء الاصطناعي
             </NavLink>
             <Link to="/subjects" className={`${navItem} hover:bg-muted text-muted-foreground`}>
               <Home className="w-4 h-4" /> تصفح المواد
