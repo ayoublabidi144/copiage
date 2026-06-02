@@ -1384,6 +1384,7 @@ serve(async (req) => {
     // قراءة المفتاح من قاعدة البيانات بصلاحية service role.
     // يبقى المفتاح خادمياً فقط ولا يصل أبداً للواجهة.
     let userGeminiKey: string | null = null;
+    let preferredModel: string | null = null;
     try {
       const supaUrl = Deno.env.get("SUPABASE_URL");
       const serviceRole = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
@@ -1391,11 +1392,13 @@ serve(async (req) => {
         const admin = createClient(supaUrl, serviceRole);
         const { data: settings } = await admin
           .from("ai_settings")
-          .select("gemini_api_key")
+          .select("gemini_api_key,preferred_model")
           .eq("id", 1)
           .maybeSingle();
         const k = (settings as any)?.gemini_api_key;
         if (typeof k === "string" && k.trim().length > 10) userGeminiKey = k.trim();
+        const pm = (settings as any)?.preferred_model;
+        if (typeof pm === "string" && pm.trim()) preferredModel = pm.trim();
       }
     } catch (e) {
       console.error("ai_settings read failed:", e);
@@ -1431,8 +1434,11 @@ serve(async (req) => {
       return createSseTextResponse(identityOverride);
     }
 
-    // === محاولة استخدام Gemini مباشرة بمفتاح المستخدم (إن وُجد) ===
-    if (userGeminiKey) {
+    // === محاولة استخدام Gemini مباشرة بمفتاح المستخدم ===
+    // تُستخدم تلقائياً عند توفّر المفتاح وإذا كان الوضع "auto" أو "user-gemini".
+    const useUserGemini =
+      userGeminiKey && (!preferredModel || preferredModel === "auto" || preferredModel === "user-gemini");
+    if (useUserGemini) {
       try {
         const geminiResp = await callGeminiDirect(aiMessages, userGeminiKey);
         if (geminiResp) {
@@ -1453,7 +1459,7 @@ serve(async (req) => {
     // === سلسلة نماذج احتياطية موسّعة — نفس نظام الـ system prompt مطبّق على جميع النماذج
     // عند فشل أي نموذج (429/402/5xx) نمرّ تلقائياً للنموذج التالي دون توقف الموقع.
     // الترتيب: الأسرع والأرخص أولاً، ثم الأقوى كاحتياط نهائي.
-    const FALLBACK_MODELS = [
+    const DEFAULT_MODELS = [
       "google/gemini-3-flash-preview",
       "google/gemini-3.1-flash-lite-preview",
       "google/gemini-2.5-flash",
@@ -1469,6 +1475,29 @@ serve(async (req) => {
       "openai/gpt-5.4",
       "openai/gpt-5.5",
     ];
+
+    // إن اختار المسؤول نموذجاً محدداً من لوحة المراقبة، نضعه في المقدّمة
+    // مع الإبقاء على باقي النماذج كاحتياط حتى لا يتوقف الموقع.
+    let FALLBACK_MODELS = DEFAULT_MODELS;
+    if (
+      preferredModel &&
+      preferredModel !== "auto" &&
+      preferredModel !== "user-gemini" &&
+      DEFAULT_MODELS.includes(preferredModel)
+    ) {
+      FALLBACK_MODELS = [
+        preferredModel,
+        ...DEFAULT_MODELS.filter((m) => m !== preferredModel),
+      ];
+    } else if (
+      preferredModel &&
+      preferredModel !== "auto" &&
+      preferredModel !== "user-gemini" &&
+      !DEFAULT_MODELS.includes(preferredModel)
+    ) {
+      // نموذج خارج القائمة الافتراضية — نجرّبه أولاً ثم نعود للسلسلة
+      FALLBACK_MODELS = [preferredModel, ...DEFAULT_MODELS];
+    }
 
     let response: Response | null = null;
     let lastStatus = 0;
