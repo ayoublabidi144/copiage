@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useOutletContext } from "react-router-dom";
 import { toast } from "sonner";
 import {
   Loader2,
@@ -11,7 +12,6 @@ import {
   Cpu,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/hooks/useAuth";
 
 type Status = "ok" | "invalid" | "offline" | "unset" | "loading";
 
@@ -51,7 +51,7 @@ const groupedOptions = MODEL_OPTIONS.reduce<Record<string, ModelOption[]>>((acc,
 }, {});
 
 const AdminAIMonitoring = () => {
-  const { user } = useAuth();
+  const { adminToken } = useOutletContext<{ adminToken: string }>();
   const [keyInput, setKeyInput] = useState("");
   const [hasKey, setHasKey] = useState(false);
   const [status, setStatus] = useState<Status>("loading");
@@ -63,17 +63,15 @@ const AdminAIMonitoring = () => {
   const [testing, setTesting] = useState(false);
 
   const refresh = async () => {
-    const { data, error } = await (supabase as any)
-      .from("ai_settings")
-      .select("gemini_api_key,last_status,updated_at,preferred_model")
-      .eq("id", 1)
-      .maybeSingle();
+    const { data, error } = await supabase.functions.invoke("admin-ai-settings", {
+      body: { action: "get", token: adminToken },
+    });
     if (error) {
       console.error(error);
       setStatus("offline");
       return;
     }
-    const present = Boolean(data?.gemini_api_key);
+    const present = Boolean(data?.hasKey);
     setHasKey(present);
     setUpdatedAt(data?.updated_at ?? null);
     const m = (data?.preferred_model as string | null) || "auto";
@@ -96,11 +94,8 @@ const AdminAIMonitoring = () => {
     }
     setSaving(true);
     try {
-      const { error } = await (supabase as any).from("ai_settings").upsert({
-        id: 1,
-        gemini_api_key: keyInput.trim(),
-        updated_by: user?.id ?? null,
-        updated_at: new Date().toISOString(),
+      const { error } = await supabase.functions.invoke("admin-ai-settings", {
+        body: { action: "saveKey", token: adminToken, key: keyInput.trim() },
       });
       if (error) throw error;
       toast.success("تم حفظ المفتاح بنجاح");
@@ -117,11 +112,8 @@ const AdminAIMonitoring = () => {
   const saveModel = async () => {
     setSavingModel(true);
     try {
-      const { error } = await (supabase as any).from("ai_settings").upsert({
-        id: 1,
-        preferred_model: preferredModel,
-        updated_by: user?.id ?? null,
-        updated_at: new Date().toISOString(),
+      const { error } = await supabase.functions.invoke("admin-ai-settings", {
+        body: { action: "saveModel", token: adminToken, preferredModel },
       });
       if (error) throw error;
       setSavedModel(preferredModel);
@@ -138,7 +130,9 @@ const AdminAIMonitoring = () => {
     setTesting(true);
     setStatus("loading");
     try {
-      const { data, error } = await supabase.functions.invoke("test-gemini", { body: {} });
+      const { data, error } = await supabase.functions.invoke("admin-ai-settings", {
+        body: { action: "test", token: adminToken },
+      });
       if (error) throw error;
       const next: Status =
         data?.status === "ok" ? "ok" : data?.status === "invalid" ? "invalid" : "offline";

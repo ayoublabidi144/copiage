@@ -1,4 +1,13 @@
-import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
+const corsHeaders = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-admin-token',
+};
+
+async function createAdminToken(password: string) {
+  const data = new TextEncoder().encode(`admin-session-v1:${password}`);
+  const hash = await crypto.subtle.digest('SHA-256', data);
+  return Array.from(new Uint8Array(hash)).map((b) => b.toString(16).padStart(2, '0')).join('');
+}
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
@@ -14,7 +23,8 @@ Deno.serve(async (req) => {
       });
     }
     const ok = typeof password === 'string' && password.length > 0 && password === expected;
-    return new Response(JSON.stringify({ ok }), {
+    const token = ok ? await createAdminToken(expected) : undefined;
+    return new Response(JSON.stringify({ ok, token }), {
       status: ok ? 200 : 401,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
