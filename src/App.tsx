@@ -77,10 +77,6 @@ const AppContent = () => {
           <Route path="/solver" element={<SolverPage />} />
           <Route path="/auth" element={<AuthPage />} />
           <Route path="/auth/callback" element={<AuthCallbackPage />} />
-          <Route path="/dashboard" element={<AdminLayout />}>
-            <Route index element={<AdminAIMonitoring />} />
-            <Route path="settings" element={<AdminAIMonitoring />} />
-          </Route>
           <Route path="/admin" element={<AdminLayout />}>
             <Route index element={<AdminAIMonitoring />} />
             <Route path="ai" element={<AdminAIMonitoring />} />

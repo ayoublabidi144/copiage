@@ -60,7 +60,7 @@ const AdminLayout = () => {
           </div>
           <nav className="p-3 space-y-1">
             <NavLink
-              to="/dashboard"
+              to="/admin"
               end
               className={({ isActive }) =>
                 `${navItem} ${isActive ? "bg-primary text-primary-foreground" : "hover:bg-muted text-muted-foreground"}`
