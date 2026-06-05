@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 
 interface Props {
-  onUnlock: () => void;
+  onUnlock: (token: string) => void;
 }
 
 const AdminPasswordGate = ({ onUnlock }: Props) => {
@@ -24,10 +24,14 @@ const AdminPasswordGate = ({ onUnlock }: Props) => {
         setPassword("");
         return;
       }
+      if (typeof data.token !== "string" || !data.token) {
+        toast.error("تعذّر إنشاء جلسة الإدارة");
+        return;
+      }
       try {
-        sessionStorage.setItem("admin_gate_unlocked", "1");
+        sessionStorage.setItem("admin_gate_token", data.token);
       } catch {}
-      onUnlock();
+      onUnlock(data.token);
     } catch {
       toast.error("تعذّر التحقق من كلمة السر");
     } finally {
