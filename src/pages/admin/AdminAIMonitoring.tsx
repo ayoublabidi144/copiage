@@ -94,9 +94,6 @@ const AdminAIMonitoring = () => {
     }
     setSaving(true);
     try {
-      const { error } = await (supabase as any).from("ai_settings").upsert({
-        id: 1,
-      });
       const { error } = await supabase.functions.invoke("admin-ai-settings", {
         body: { action: "saveKey", token: adminToken, key: keyInput.trim() },
       });
