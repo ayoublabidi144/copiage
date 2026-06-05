@@ -1,64 +1,28 @@
 import { useState } from "react";
-import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { Loader2, Activity, LogOut, Home } from "lucide-react";
-import { useAdmin } from "@/hooks/useAdmin";
-import { useAuth } from "@/hooks/useAuth";
+import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
+import { Activity, Lock, Home } from "lucide-react";
 import AdminPasswordGate from "./AdminPasswordGate";
 
 const AdminLayout = () => {
-  const { isAdmin, loading, user } = useAdmin();
-  const { signOut } = useAuth();
-  const location = useLocation();
   const navigate = useNavigate();
-  const [gateUnlocked, setGateUnlocked] = useState<boolean>(() => {
+  const [adminToken, setAdminToken] = useState<string | null>(() => {
     try {
-      return sessionStorage.getItem("admin_gate_unlocked") === "1";
+      return sessionStorage.getItem("admin_gate_token");
     } catch {
-      return false;
+      return null;
     }
   });
 
-  const handleSignOut = async () => {
+  const handleLock = () => {
     try {
-      sessionStorage.removeItem("admin_gate_unlocked");
+      sessionStorage.removeItem("admin_gate_token");
     } catch {}
-    await signOut();
+    setAdminToken(null);
     navigate("/", { replace: true });
   };
 
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-background flex items-center justify-center" dir="rtl">
-        <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
-      </div>
-    );
-  }
-
-  if (!user) {
-    return <Navigate to={`/auth?next=${encodeURIComponent(location.pathname)}`} replace />;
-  }
-
-  if (!isAdmin) {
-    return (
-      <div className="min-h-screen bg-background flex items-center justify-center px-4" dir="rtl">
-        <div className="max-w-md w-full rounded-2xl border border-border bg-card p-8 text-center">
-          <h1 className="text-xl font-bold mb-2">غير مصرّح</h1>
-          <p className="text-sm text-muted-foreground mb-6">
-            هذه الصفحة مخصّصة للمسؤولين فقط.
-          </p>
-          <Link
-            to="/"
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-primary text-primary-foreground hover:opacity-90 transition"
-          >
-            <Home className="w-4 h-4" /> العودة للرئيسية
-          </Link>
-        </div>
-      </div>
-    );
-  }
-
-  if (!gateUnlocked) {
-    return <AdminPasswordGate onUnlock={() => setGateUnlocked(true)} />;
+  if (!adminToken) {
+    return <AdminPasswordGate onUnlock={setAdminToken} />;
   }
 
   const navItem = "flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-medium transition-colors";
@@ -72,7 +36,7 @@ const AdminLayout = () => {
               <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-primary to-secondary" />
               <span className="font-bold">لوحة التحكم</span>
             </Link>
-            <p className="text-xs text-muted-foreground mt-2 truncate">{user.email}</p>
+            <p className="text-xs text-muted-foreground mt-2">دخول محمي بكلمة السر فقط</p>
           </div>
           <nav className="p-3 space-y-1">
             <NavLink
@@ -88,15 +52,15 @@ const AdminLayout = () => {
               <Home className="w-4 h-4" /> تصفح المواد
             </Link>
             <button
-              onClick={handleSignOut}
+              onClick={handleLock}
               className={`${navItem} w-full hover:bg-destructive/10 text-destructive`}
             >
-              <LogOut className="w-4 h-4" /> تسجيل الخروج
+              <Lock className="w-4 h-4" /> قفل اللوحة
             </button>
           </nav>
         </aside>
         <main className="flex-1 p-4 sm:p-8">
-          <Outlet />
+          <Outlet context={{ adminToken }} />
         </main>
       </div>
     </div>
