@@ -21,13 +21,20 @@ export default defineConfig(({ mode }) => ({
       includeAssets: ["icons/icon-192.png", "icons/icon-512.png"],
       manifest: false, // use existing public/manifest.json
       workbox: {
-        navigateFallbackDenylist: [/^\/~oauth/],
+        navigateFallbackDenylist: [/^\/~oauth/, /^\/admin/, /^\/admin-login/],
         globPatterns: ["**/*.{js,css,html,ico,png,svg,woff2,woff}"],
         runtimeCaching: [
           {
-            urlPattern: ({ request }) => request.mode === "navigate",
+            urlPattern: ({ request, url }) =>
+              request.mode === "navigate" &&
+              !url.pathname.startsWith("/admin"),
             handler: "NetworkFirst",
             options: { cacheName: "html", networkTimeoutSeconds: 3 },
+          },
+          {
+            // Never cache admin pages — always go to network.
+            urlPattern: ({ url }) => url.pathname.startsWith("/admin"),
+            handler: "NetworkOnly",
           },
           {
             urlPattern: ({ request }) =>
