@@ -9,13 +9,17 @@ async function createAdminToken(password: string) {
   return Array.from(new Uint8Array(hash)).map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+function getExpectedPassword() {
+  return Deno.env.get('ADMIN_PASSWORD') ?? Deno.env.get('ADMIN_ACCESS_PASSWORD') ?? '';
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
   }
   try {
     const { password } = await req.json().catch(() => ({ password: '' }));
-    const expected = Deno.env.get('ADMIN_ACCESS_PASSWORD') ?? '';
+    const expected = getExpectedPassword();
     if (!expected) {
       return new Response(JSON.stringify({ ok: false, error: 'not_configured' }), {
         status: 500,

@@ -1,28 +1,35 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
-import { Activity, Lock, Home } from "lucide-react";
-import AdminPasswordGate from "./AdminPasswordGate";
+import { Activity, LogOut, Home } from "lucide-react";
+
+const ADMIN_SESSION_KEY = "admin_session_token";
 
 const AdminLayout = () => {
   const navigate = useNavigate();
   const [adminToken, setAdminToken] = useState<string | null>(() => {
     try {
-      return sessionStorage.getItem("admin_gate_token");
+      return localStorage.getItem(ADMIN_SESSION_KEY);
     } catch {
       return null;
     }
   });
 
-  const handleLock = () => {
+  useEffect(() => {
+    if (!adminToken) {
+      navigate("/admin-login", { replace: true });
+    }
+  }, [adminToken, navigate]);
+
+  const handleLogout = () => {
     try {
-      sessionStorage.removeItem("admin_gate_token");
+      localStorage.removeItem(ADMIN_SESSION_KEY);
     } catch {}
     setAdminToken(null);
-    navigate("/", { replace: true });
+    navigate("/admin-login", { replace: true });
   };
 
   if (!adminToken) {
-    return <AdminPasswordGate onUnlock={setAdminToken} />;
+    return null;
   }
 
   const navItem = "flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-medium transition-colors";
@@ -52,10 +59,10 @@ const AdminLayout = () => {
               <Home className="w-4 h-4" /> تصفح المواد
             </Link>
             <button
-              onClick={handleLock}
+              onClick={handleLogout}
               className={`${navItem} w-full hover:bg-destructive/10 text-destructive`}
             >
-              <Lock className="w-4 h-4" /> قفل اللوحة
+              <LogOut className="w-4 h-4" /> تسجيل الخروج
             </button>
           </nav>
         </aside>

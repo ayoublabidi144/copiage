@@ -16,7 +16,7 @@ async function createAdminToken(password: string) {
 }
 
 async function isValidToken(token: unknown) {
-  const expectedPassword = Deno.env.get("ADMIN_ACCESS_PASSWORD") ?? "";
+  const expectedPassword = Deno.env.get("ADMIN_PASSWORD") ?? Deno.env.get("ADMIN_ACCESS_PASSWORD") ?? "";
   if (!expectedPassword || typeof token !== "string" || !token) return false;
   return token === await createAdminToken(expectedPassword);
 }
