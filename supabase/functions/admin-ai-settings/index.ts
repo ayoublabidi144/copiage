@@ -28,19 +28,34 @@ function json(body: Record<string, unknown>, status = 200) {
   });
 }
 
-async function probeKey(key: string): Promise<"ok" | "invalid" | "offline"> {
+async function probeKey(key: string): Promise<{ status: "ok" | "invalid" | "offline"; reason?: string }> {
   try {
-    // Use the lightweight ListModels endpoint — works with any valid Gemini key
-    // and avoids issues with deprecated/unavailable model names.
     const url = `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(key)}&pageSize=1`;
     const response = await fetch(url, { method: "GET" });
-    if (response.ok) return "ok";
-    if ([400, 401, 403].includes(response.status)) return "invalid";
-    console.error("probeKey non-ok status:", response.status, await response.text().catch(() => ""));
-    return "offline";
+    if (response.ok) return { status: "ok" };
+    if ([400, 401, 403].includes(response.status)) {
+      const bodyText = await response.text().catch(() => "");
+      let reason = `HTTP ${response.status}`;
+      try {
+        const body = JSON.parse(bodyText);
+        const msg = body?.error?.message || body?.error?.details?.[0]?.description;
+        if (msg) reason = msg;
+      } catch { /* keep reason as HTTP status */ }
+      return { status: "invalid", reason };
+    }
+    const bodyText = await response.text().catch(() => "");
+    let reason = `HTTP ${response.status}`;
+    try {
+      const body = JSON.parse(bodyText);
+      const msg = body?.error?.message;
+      if (msg) reason = msg;
+    } catch { /* keep reason as HTTP status */ }
+    console.error("probeKey non-ok status:", response.status, bodyText.slice(0, 500));
+    return { status: "offline", reason };
   } catch (error) {
-    console.error("admin-ai-settings probe failed:", error);
-    return "offline";
+    const msg = error instanceof Error ? error.message : String(error);
+    console.error("admin-ai-settings probe failed:", msg);
+    return { status: "offline", reason: msg };
   }
 }
 
@@ -103,10 +118,10 @@ serve(async (req) => {
         .maybeSingle();
       if (error) throw error;
       const key = typeof data?.gemini_api_key === "string" ? data.gemini_api_key.trim() : "";
-      if (!key) return json({ status: "offline", reason: "no_key" });
-      const status = await probeKey(key);
-      await admin.from("ai_settings").update({ last_status: status, updated_at: new Date().toISOString() }).eq("id", 1);
-      return json({ status });
+      if (!key) return json({ status: "offline", reason: "لا يوجد مفتاح مُسجَّل" });
+      const result = await probeKey(key);
+      await admin.from("ai_settings").update({ last_status: result.status, updated_at: new Date().toISOString() }).eq("id", 1);
+      return json({ status: result.status, reason: result.reason ?? null });
     }
 
     return json({ error: "unknown_action" }, 400);
