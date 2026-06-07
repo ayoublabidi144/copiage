@@ -73,7 +73,7 @@ serve(async (req) => {
     if (action === "get") {
       const { data, error } = await admin
         .from("ai_settings")
-        .select("gemini_api_key,last_status,updated_at,preferred_model")
+        .select("gemini_api_key,last_status,updated_at,preferred_model,model_order")
         .eq("id", 1)
         .maybeSingle();
       if (error) throw error;
@@ -82,6 +82,7 @@ serve(async (req) => {
         last_status: data?.last_status ?? null,
         updated_at: data?.updated_at ?? null,
         preferred_model: data?.preferred_model ?? "auto",
+        model_order: Array.isArray(data?.model_order) ? data?.model_order : [],
       });
     }
 
@@ -108,6 +109,21 @@ serve(async (req) => {
       });
       if (error) throw error;
       return json({ ok: true });
+    }
+
+    if (action === "saveOrder") {
+      const raw = Array.isArray(body?.modelOrder) ? body.modelOrder : [];
+      const cleaned = raw
+        .filter((m: unknown) => typeof m === "string" && m.trim().length > 0)
+        .map((m: string) => m.trim())
+        .slice(0, 32);
+      const { error } = await admin.from("ai_settings").upsert({
+        id: 1,
+        model_order: cleaned,
+        updated_at: new Date().toISOString(),
+      });
+      if (error) throw error;
+      return json({ ok: true, model_order: cleaned });
     }
 
     if (action === "test") {
