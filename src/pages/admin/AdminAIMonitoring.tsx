@@ -62,6 +62,8 @@ const AdminAIMonitoring = () => {
   const [savingModel, setSavingModel] = useState(false);
   const [testing, setTesting] = useState(false);
 
+  const [testError, setTestError] = useState<string | null>(null);
+
   const refresh = async () => {
     const { data, error } = await supabase.functions.invoke("admin-ai-settings", {
       body: { action: "get", token: adminToken },
@@ -129,6 +131,7 @@ const AdminAIMonitoring = () => {
   const test = async () => {
     setTesting(true);
     setStatus("loading");
+    setTestError(null);
     try {
       const { data, error } = await supabase.functions.invoke("admin-ai-settings", {
         body: { action: "test", token: adminToken },
@@ -137,13 +140,23 @@ const AdminAIMonitoring = () => {
       const next: Status =
         data?.status === "ok" ? "ok" : data?.status === "invalid" ? "invalid" : "offline";
       setStatus(next);
-      if (next === "ok") toast.success("الاتصال ناجح");
-      else if (next === "invalid") toast.error("المفتاح غير صالح");
-      else toast.error("تعذّر الاتصال");
+      if (next === "ok") {
+        toast.success("الاتصال ناجح");
+      } else if (next === "invalid") {
+        const reason = data?.reason || "المفتاح غير صالح";
+        setTestError(reason);
+        toast.error(`المفتاح غير صالح: ${reason}`);
+      } else {
+        const reason = data?.reason || "تعذّر الاتصال";
+        setTestError(reason);
+        toast.error(`تعذّر الاتصال: ${reason}`);
+      }
     } catch (e: any) {
       console.error(e);
       setStatus("offline");
-      toast.error("تعذّر إجراء الاختبار");
+      const msg = e?.message || "تعذّر إجراء الاختبار";
+      setTestError(msg);
+      toast.error(msg);
     } finally {
       setTesting(false);
       refresh();
@@ -170,15 +183,20 @@ const AdminAIMonitoring = () => {
             <Icon
               className={`w-5 h-5 ${meta.color} ${status === "loading" ? "animate-spin" : ""}`}
             />
-            <div>
-              <div className="text-sm text-muted-foreground">الحالة</div>
-              <div className={`font-semibold ${meta.color}`}>{meta.label}</div>
-              {updatedAt && (
-                <div className="text-xs text-muted-foreground mt-1">
-                  آخر تحديث: {new Date(updatedAt).toLocaleString("ar")}
-                </div>
-              )}
-            </div>
+          <div>
+            <div className="text-sm text-muted-foreground">الحالة</div>
+            <div className={`font-semibold ${meta.color}`}>{meta.label}</div>
+            {testError && (
+              <div className="text-xs text-destructive mt-1 max-w-[220px] leading-relaxed">
+                {testError}
+              </div>
+            )}
+            {updatedAt && !testError && (
+              <div className="text-xs text-muted-foreground mt-1">
+                آخر تحديث: {new Date(updatedAt).toLocaleString("ar")}
+              </div>
+            )}
+          </div>
           </div>
           <button
             onClick={test}
