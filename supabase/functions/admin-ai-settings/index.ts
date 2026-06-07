@@ -30,17 +30,13 @@ function json(body: Record<string, unknown>, status = 200) {
 
 async function probeKey(key: string): Promise<"ok" | "invalid" | "offline"> {
   try {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${encodeURIComponent(key)}`;
-    const response = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        contents: [{ role: "user", parts: [{ text: "ping" }] }],
-        generationConfig: { maxOutputTokens: 1 },
-      }),
-    });
+    // Use the lightweight ListModels endpoint — works with any valid Gemini key
+    // and avoids issues with deprecated/unavailable model names.
+    const url = `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(key)}&pageSize=1`;
+    const response = await fetch(url, { method: "GET" });
     if (response.ok) return "ok";
     if ([400, 401, 403].includes(response.status)) return "invalid";
+    console.error("probeKey non-ok status:", response.status, await response.text().catch(() => ""));
     return "offline";
   } catch (error) {
     console.error("admin-ai-settings probe failed:", error);
