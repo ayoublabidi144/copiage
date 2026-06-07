@@ -10,6 +10,11 @@ import {
   Save,
   Zap,
   Cpu,
+  ArrowUp,
+  ArrowDown,
+  X,
+  Plus,
+  ListOrdered,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -61,6 +66,9 @@ const AdminAIMonitoring = () => {
   const [saving, setSaving] = useState(false);
   const [savingModel, setSavingModel] = useState(false);
   const [testing, setTesting] = useState(false);
+  const [modelOrder, setModelOrder] = useState<string[]>([]);
+  const [savedOrder, setSavedOrder] = useState<string[]>([]);
+  const [savingOrder, setSavingOrder] = useState(false);
 
   const [testError, setTestError] = useState<string | null>(null);
 
@@ -79,6 +87,9 @@ const AdminAIMonitoring = () => {
     const m = (data?.preferred_model as string | null) || "auto";
     setPreferredModel(m);
     setSavedModel(m);
+    const order = Array.isArray(data?.model_order) ? (data!.model_order as string[]) : [];
+    setModelOrder(order);
+    setSavedOrder(order);
     if (!present) setStatus("unset");
     else if (data?.last_status === "ok") setStatus("ok");
     else if (data?.last_status === "invalid") setStatus("invalid");
@@ -128,6 +139,55 @@ const AdminAIMonitoring = () => {
     }
   };
 
+  const quickSelect = async (value: string) => {
+    setPreferredModel(value);
+    setSavingModel(true);
+    try {
+      const { error } = await supabase.functions.invoke("admin-ai-settings", {
+        body: { action: "saveModel", token: adminToken, preferredModel: value },
+      });
+      if (error) throw error;
+      setSavedModel(value);
+      toast.success("تم التبديل إلى النموذج");
+    } catch (e: any) {
+      console.error(e);
+      toast.error(e?.message || "تعذّر تبديل النموذج");
+    } finally {
+      setSavingModel(false);
+    }
+  };
+
+  const saveOrder = async () => {
+    setSavingOrder(true);
+    try {
+      const { error } = await supabase.functions.invoke("admin-ai-settings", {
+        body: { action: "saveOrder", token: adminToken, modelOrder },
+      });
+      if (error) throw error;
+      setSavedOrder(modelOrder);
+      toast.success("تم حفظ ترتيب النماذج");
+    } catch (e: any) {
+      console.error(e);
+      toast.error(e?.message || "تعذّر حفظ الترتيب");
+    } finally {
+      setSavingOrder(false);
+    }
+  };
+
+  const moveItem = (idx: number, dir: -1 | 1) => {
+    const next = [...modelOrder];
+    const j = idx + dir;
+    if (j < 0 || j >= next.length) return;
+    [next[idx], next[j]] = [next[j], next[idx]];
+    setModelOrder(next);
+  };
+  const removeItem = (idx: number) => setModelOrder(modelOrder.filter((_, i) => i !== idx));
+  const addToOrder = (m: string) => {
+    if (modelOrder.includes(m)) return;
+    setModelOrder([...modelOrder, m]);
+  };
+  const resetOrder = () => setModelOrder([]);
+
   const test = async () => {
     setTesting(true);
     setStatus("loading");
@@ -166,6 +226,19 @@ const AdminAIMonitoring = () => {
   const meta = STATUS_META[status];
   const Icon = meta.Icon;
   const modelDirty = preferredModel !== savedModel;
+  const orderDirty = JSON.stringify(modelOrder) !== JSON.stringify(savedOrder);
+  const labelOf = (v: string) => MODEL_OPTIONS.find((o) => o.value === v)?.label || v;
+  const availableToAdd = MODEL_OPTIONS.filter(
+    (o) => o.value !== "auto" && o.value !== "user-gemini" && !modelOrder.includes(o.value),
+  );
+  const QUICK_PICKS = [
+    "auto",
+    "user-gemini",
+    "google/gemini-3-flash-preview",
+    "google/gemini-2.5-flash",
+    "openai/gpt-5-mini",
+    "openai/gpt-5",
+  ];
 
   return (
     <div className="max-w-3xl space-y-8">
@@ -220,6 +293,26 @@ const AdminAIMonitoring = () => {
           الاحتياطية.
         </p>
 
+        <div className="flex flex-wrap gap-2">
+          {QUICK_PICKS.map((q) => {
+            const active = savedModel === q;
+            return (
+              <button
+                key={q}
+                onClick={() => quickSelect(q)}
+                disabled={savingModel}
+                className={`px-3 py-1.5 rounded-lg text-xs border transition disabled:opacity-50 ${
+                  active
+                    ? "bg-primary text-primary-foreground border-primary"
+                    : "bg-background border-border hover:bg-muted"
+                }`}
+              >
+                {labelOf(q)}
+              </button>
+            );
+          })}
+        </div>
+
         <select
           value={preferredModel}
           onChange={(e) => setPreferredModel(e.target.value)}
@@ -250,6 +343,97 @@ const AdminAIMonitoring = () => {
           {savingModel ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
           حفظ النموذج
         </button>
+      </div>
+
+      {/* ترتيب نماذج الاحتياط */}
+      <div className="rounded-2xl border border-border bg-card p-6 space-y-5">
+        <div className="flex items-center gap-2">
+          <ListOrdered className="w-5 h-5 text-primary" />
+          <h2 className="font-semibold">ترتيب النماذج الاحتياطية</h2>
+        </div>
+        <p className="text-sm text-muted-foreground -mt-2">
+          عند فشل أي نموذج (انقطاع، نفاد الرصيد، تجاوز الحد) يتم التحوّل تلقائياً إلى النموذج
+          التالي في الترتيب. اترك القائمة فارغة لاستخدام الترتيب الافتراضي للموقع.
+        </p>
+
+        {modelOrder.length === 0 ? (
+          <div className="text-sm text-muted-foreground p-4 rounded-xl bg-muted/40 text-center">
+            لا يوجد ترتيب مخصّص — يُستخدم الترتيب الافتراضي.
+          </div>
+        ) : (
+          <ul className="space-y-2">
+            {modelOrder.map((m, idx) => (
+              <li
+                key={m}
+                className="flex items-center gap-2 p-2 pr-3 rounded-xl border border-border bg-background"
+              >
+                <span className="w-6 h-6 flex items-center justify-center rounded-md bg-primary/10 text-primary text-xs font-bold">
+                  {idx + 1}
+                </span>
+                <span className="flex-1 text-sm truncate">{labelOf(m)}</span>
+                <button
+                  onClick={() => moveItem(idx, -1)}
+                  disabled={idx === 0}
+                  className="p-1.5 rounded-md hover:bg-muted disabled:opacity-30"
+                  title="تحريك للأعلى"
+                >
+                  <ArrowUp className="w-4 h-4" />
+                </button>
+                <button
+                  onClick={() => moveItem(idx, 1)}
+                  disabled={idx === modelOrder.length - 1}
+                  className="p-1.5 rounded-md hover:bg-muted disabled:opacity-30"
+                  title="تحريك للأسفل"
+                >
+                  <ArrowDown className="w-4 h-4" />
+                </button>
+                <button
+                  onClick={() => removeItem(idx)}
+                  className="p-1.5 rounded-md hover:bg-destructive/10 text-destructive"
+                  title="إزالة"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {availableToAdd.length > 0 && (
+          <div>
+            <div className="text-xs text-muted-foreground mb-2">إضافة نموذج إلى الترتيب:</div>
+            <div className="flex flex-wrap gap-2">
+              {availableToAdd.map((o) => (
+                <button
+                  key={o.value}
+                  onClick={() => addToOrder(o.value)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-border bg-background hover:bg-muted text-xs"
+                >
+                  <Plus className="w-3 h-3" /> {o.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <div className="flex flex-wrap gap-2 pt-2">
+          <button
+            onClick={saveOrder}
+            disabled={savingOrder || !orderDirty}
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-primary-foreground font-medium hover:opacity-90 transition disabled:opacity-60"
+          >
+            {savingOrder ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+            حفظ الترتيب
+          </button>
+          {modelOrder.length > 0 && (
+            <button
+              onClick={resetOrder}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-border bg-background hover:bg-muted text-sm"
+            >
+              تفريغ الترتيب
+            </button>
+          )}
+        </div>
       </div>
 
       {/* مفتاح Gemini */}
