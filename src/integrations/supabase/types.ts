@@ -19,6 +19,7 @@ export type Database = {
           gemini_api_key: string | null
           id: number
           last_status: string | null
+          model_order: string[] | null
           preferred_model: string | null
           updated_at: string
           updated_by: string | null
@@ -27,6 +28,7 @@ export type Database = {
           gemini_api_key?: string | null
           id: number
           last_status?: string | null
+          model_order?: string[] | null
           preferred_model?: string | null
           updated_at?: string
           updated_by?: string | null
@@ -35,6 +37,7 @@ export type Database = {
           gemini_api_key?: string | null
           id?: number
           last_status?: string | null
+          model_order?: string[] | null
           preferred_model?: string | null
           updated_at?: string
           updated_by?: string | null

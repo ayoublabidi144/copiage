@@ -1385,6 +1385,7 @@ serve(async (req) => {
     // يبقى المفتاح خادمياً فقط ولا يصل أبداً للواجهة.
     let userGeminiKey: string | null = null;
     let preferredModel: string | null = null;
+    let customOrder: string[] = [];
     try {
       const supaUrl = Deno.env.get("SUPABASE_URL");
       const serviceRole = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
@@ -1392,13 +1393,17 @@ serve(async (req) => {
         const admin = createClient(supaUrl, serviceRole);
         const { data: settings } = await admin
           .from("ai_settings")
-          .select("gemini_api_key,preferred_model")
+          .select("gemini_api_key,preferred_model,model_order")
           .eq("id", 1)
           .maybeSingle();
         const k = (settings as any)?.gemini_api_key;
         if (typeof k === "string" && k.trim().length > 10) userGeminiKey = k.trim();
         const pm = (settings as any)?.preferred_model;
         if (typeof pm === "string" && pm.trim()) preferredModel = pm.trim();
+        const mo = (settings as any)?.model_order;
+        if (Array.isArray(mo)) {
+          customOrder = mo.filter((m: unknown) => typeof m === "string" && (m as string).trim()).map((m: string) => m.trim());
+        }
       }
     } catch (e) {
       console.error("ai_settings read failed:", e);
@@ -1479,7 +1484,13 @@ serve(async (req) => {
     // إن اختار المسؤول نموذجاً محدداً من لوحة المراقبة، نضعه في المقدّمة
     // مع الإبقاء على باقي النماذج كاحتياط حتى لا يتوقف الموقع.
     let FALLBACK_MODELS = DEFAULT_MODELS;
-    if (
+    if (customOrder.length > 0) {
+      // ترتيب مخصّص من المسؤول — يُستخدم كسلسلة الاحتياط الأساسية
+      // مع إلحاق أي نموذج افتراضي مفقود في النهاية كحماية إضافية.
+      const gateOnly = customOrder.filter((m) => m !== "user-gemini" && m !== "auto");
+      const tail = DEFAULT_MODELS.filter((m) => !gateOnly.includes(m));
+      FALLBACK_MODELS = [...gateOnly, ...tail];
+    } else if (
       preferredModel &&
       preferredModel !== "auto" &&
       preferredModel !== "user-gemini" &&
