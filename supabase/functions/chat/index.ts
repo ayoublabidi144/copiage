@@ -1,7 +1,11 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { corsHeaders as sdkCorsHeaders } from "npm:@supabase/supabase-js@2/cors";
+import { routeAI, ProviderFailure } from "../_shared/ai-router.ts";
+import { providerReason } from "../_shared/admin-control.ts";
 
 const corsHeaders = {
+  ...sdkCorsHeaders,
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
   // Background security headers (no UX impact)
@@ -205,12 +209,12 @@ function openAiMessagesToGemini(messages: any[]): { contents: any[]; systemInstr
   return { contents, systemInstruction };
 }
 
-async function callGeminiDirect(messages: any[], apiKey: string): Promise<Response | null> {
+async function callGeminiDirect(messages: any[], apiKey: string, model: string): Promise<Response> {
   const { contents, systemInstruction } = openAiMessagesToGemini(messages);
   const body: any = { contents };
   if (systemInstruction) body.systemInstruction = systemInstruction;
 
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:streamGenerateContent?alt=sse&key=${encodeURIComponent(apiKey)}`;
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse&key=${encodeURIComponent(apiKey)}`;
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   const r = await fetch(url, {
     method: "POST",
@@ -218,8 +222,7 @@ async function callGeminiDirect(messages: any[], apiKey: string): Promise<Respon
     body: JSON.stringify(body),
   });
   if (!r.ok || !r.body) {
-    console.error("Gemini direct failed:", r.status, await r.text().catch(() => ""));
-    return null;
+    throw new ProviderFailure(r.status, await providerReason(r, apiKey));
   }
 
   // تحويل بث Gemini SSE إلى تنسيق OpenAI delta SSE المتوقع من الواجهة
@@ -1377,37 +1380,11 @@ serve(async (req) => {
     if (!validated.ok) return badRequest(validated.error);
     const { messages, subject } = validated;
 
-    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
-    if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY is not configured");
-
-    // === User-provided Gemini API key (admin-configured) ===
-    // قراءة المفتاح من قاعدة البيانات بصلاحية service role.
-    // يبقى المفتاح خادمياً فقط ولا يصل أبداً للواجهة.
-    let userGeminiKey: string | null = null;
-    let preferredModel: string | null = null;
-    let customOrder: string[] = [];
-    try {
-      const supaUrl = Deno.env.get("SUPABASE_URL");
-      const serviceRole = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-      if (supaUrl && serviceRole) {
-        const admin = createClient(supaUrl, serviceRole);
-        const { data: settings } = await admin
-          .from("ai_settings")
-          .select("gemini_api_key,preferred_model,model_order")
-          .eq("id", 1)
-          .maybeSingle();
-        const k = (settings as any)?.gemini_api_key;
-        if (typeof k === "string" && k.trim().length > 10) userGeminiKey = k.trim();
-        const pm = (settings as any)?.preferred_model;
-        if (typeof pm === "string" && pm.trim()) preferredModel = pm.trim();
-        const mo = (settings as any)?.model_order;
-        if (Array.isArray(mo)) {
-          customOrder = mo.filter((m: unknown) => typeof m === "string" && (m as string).trim()).map((m: string) => m.trim());
-        }
-      }
-    } catch (e) {
-      console.error("ai_settings read failed:", e);
-    }
+    const settingsClient = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    const { data: site, error: siteError } = await settingsClient.from("site_settings").select("maintenance,chat_enabled,maintenance_message,disabled_subjects").eq("id",1).single();
+    if (siteError) throw siteError;
+    if (site.maintenance || !site.chat_enabled) return new Response(JSON.stringify({error:site.maintenance_message || "المحادثة متوقفة مؤقتاً."}),{status:503,headers:{...corsHeaders,"Content-Type":"application/json"}});
+    if (site.disabled_subjects.includes(subject)) return badRequest("هذه المادة غير متاحة حالياً.");
 
     const normalizedSubject = SUBJECT_ALIASES[subject] || subject;
     const systemPrompt = subjectPrompts[normalizedSubject] || subjectPrompts[subject] || subjectPrompts.math;
@@ -1439,135 +1416,14 @@ serve(async (req) => {
       return createSseTextResponse(identityOverride);
     }
 
-    // === محاولة استخدام Gemini مباشرة بمفتاح المستخدم ===
-    // تُستخدم تلقائياً عند توفّر المفتاح وإذا كان الوضع "auto" أو "user-gemini".
-    const useUserGemini =
-      userGeminiKey && (!preferredModel || preferredModel === "auto" || preferredModel === "user-gemini");
-    if (useUserGemini) {
-      try {
-        const geminiResp = await callGeminiDirect(aiMessages, userGeminiKey);
-        if (geminiResp) {
-          // تحديث حالة "ok" بشكل أفضل-جهد
-          try {
-            const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-            admin.from("ai_settings").update({ last_status: "ok" }).eq("id", 1).then(() => {});
-          } catch { /* ignore */ }
-          return new Response(createScrubbedSseStream(geminiResp), {
-            headers: { ...corsHeaders, "Content-Type": "text/event-stream" },
-          });
-        }
-      } catch (e) {
-        console.error("Gemini direct call failed, falling back:", e);
-      }
-    }
-
-    // === سلسلة نماذج احتياطية موسّعة — نفس نظام الـ system prompt مطبّق على جميع النماذج
-    // عند فشل أي نموذج (429/402/5xx) نمرّ تلقائياً للنموذج التالي دون توقف الموقع.
-    // الترتيب: الأسرع والأرخص أولاً، ثم الأقوى كاحتياط نهائي.
-    const DEFAULT_MODELS = [
-      "google/gemini-3-flash-preview",
-      "google/gemini-3.1-flash-lite-preview",
-      "google/gemini-2.5-flash",
-      "google/gemini-2.5-flash-lite",
-      "openai/gpt-5-mini",
-      "openai/gpt-5-nano",
-      "openai/gpt-5.4-mini",
-      "openai/gpt-5.4-nano",
-      "google/gemini-3.1-pro-preview",
-      "google/gemini-2.5-pro",
-      "openai/gpt-5",
-      "openai/gpt-5.2",
-      "openai/gpt-5.4",
-      "openai/gpt-5.5",
-    ];
-
-    // إن اختار المسؤول نموذجاً محدداً من لوحة المراقبة، نضعه في المقدّمة
-    // مع الإبقاء على باقي النماذج كاحتياط حتى لا يتوقف الموقع.
-    let FALLBACK_MODELS = DEFAULT_MODELS;
-    if (customOrder.length > 0) {
-      // ترتيب مخصّص من المسؤول — يُستخدم كسلسلة الاحتياط الأساسية
-      // مع إلحاق أي نموذج افتراضي مفقود في النهاية كحماية إضافية.
-      const gateOnly = customOrder.filter((m) => m !== "user-gemini" && m !== "auto");
-      const tail = DEFAULT_MODELS.filter((m) => !gateOnly.includes(m));
-      FALLBACK_MODELS = [...gateOnly, ...tail];
-    } else if (
-      preferredModel &&
-      preferredModel !== "auto" &&
-      preferredModel !== "user-gemini" &&
-      DEFAULT_MODELS.includes(preferredModel)
-    ) {
-      FALLBACK_MODELS = [
-        preferredModel,
-        ...DEFAULT_MODELS.filter((m) => m !== preferredModel),
-      ];
-    } else if (
-      preferredModel &&
-      preferredModel !== "auto" &&
-      preferredModel !== "user-gemini" &&
-      !DEFAULT_MODELS.includes(preferredModel)
-    ) {
-      // نموذج خارج القائمة الافتراضية — نجرّبه أولاً ثم نعود للسلسلة
-      FALLBACK_MODELS = [preferredModel, ...DEFAULT_MODELS];
-    }
-
-    let response: Response | null = null;
-    let lastStatus = 0;
-    let lastErrText = "";
-
-    for (const model of FALLBACK_MODELS) {
-      try {
-        const r = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${LOVABLE_API_KEY}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            model,
-            messages: aiMessages,
-            stream: true,
-          }),
-        });
-        if (r.ok) {
-          response = r;
-          break;
-        }
-        lastStatus = r.status;
-        try { lastErrText = await r.text(); } catch { /* ignore */ }
-        console.error(`Model ${model} failed:`, r.status, lastErrText);
-        // 402 = no credits → switch model. 429 = rate limit → switch model.
-        // Other errors → also try next.
-      } catch (err) {
-        console.error(`Model ${model} threw:`, err);
-        lastStatus = 500;
-      }
-    }
-
-    if (!response) {
-      if (lastStatus === 429) {
-        return new Response(JSON.stringify({ error: "تم تجاوز حد الطلبات، حاول مرة أخرى لاحقاً." }), {
-          status: 429,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
-      }
-      if (lastStatus === 402) {
-        return new Response(JSON.stringify({ error: "يرجى إضافة رصيد إلى حسابك لمتابعة استخدام الذكاء الاصطناعي." }), {
-          status: 402,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
-      }
-      return new Response(JSON.stringify({ error: "حدث خطأ في الاتصال بالذكاء الاصطناعي" }), {
-        status: 500,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
+    const response = await routeAI(aiMessages, callGeminiDirect);
 
     return new Response(createScrubbedSseStream(response.body!), {
       headers: { ...corsHeaders, "Content-Type": "text/event-stream" },
     });
   } catch (e) {
     // Log full error server-side only; never leak internals to client
-    console.error("chat error:", e);
+    console.error("chat request failed");
     return new Response(JSON.stringify({ error: "حدث خطأ غير متوقع، يرجى المحاولة لاحقاً." }), {
       status: 500,
       headers: { ...corsHeaders, "Content-Type": "application/json" },

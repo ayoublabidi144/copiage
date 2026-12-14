@@ -10,10 +10,151 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.5"
+    PostgrestVersion: "17.1"
   }
   public: {
     Tables: {
+      ai_control: {
+        Row: {
+          id: number
+          operating_mode: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: number
+          operating_mode?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: number
+          operating_mode?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      ai_key_events: {
+        Row: {
+          created_at: string
+          event_type: string
+          id: string
+          key_id: string | null
+          key_name: string | null
+          message: string | null
+          provider_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          event_type: string
+          id?: string
+          key_id?: string | null
+          key_name?: string | null
+          message?: string | null
+          provider_id: string
+        }
+        Update: {
+          created_at?: string
+          event_type?: string
+          id?: string
+          key_id?: string | null
+          key_name?: string | null
+          message?: string | null
+          provider_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_key_events_key_id_fkey"
+            columns: ["key_id"]
+            isOneToOne: false
+            referencedRelation: "ai_provider_keys"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ai_key_events_provider_id_fkey"
+            columns: ["provider_id"]
+            isOneToOne: false
+            referencedRelation: "ai_providers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ai_provider_keys: {
+        Row: {
+          created_at: string
+          enabled: boolean
+          encrypted_key: string
+          id: string
+          last_error: string | null
+          last_used_at: string | null
+          name: string
+          provider_id: string
+          requests_count: number
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          enabled?: boolean
+          encrypted_key: string
+          id?: string
+          last_error?: string | null
+          last_used_at?: string | null
+          name: string
+          provider_id: string
+          requests_count?: number
+          status?: string
+        }
+        Update: {
+          created_at?: string
+          enabled?: boolean
+          encrypted_key?: string
+          id?: string
+          last_error?: string | null
+          last_used_at?: string | null
+          name?: string
+          provider_id?: string
+          requests_count?: number
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_provider_keys_provider_id_fkey"
+            columns: ["provider_id"]
+            isOneToOne: false
+            referencedRelation: "ai_providers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ai_providers: {
+        Row: {
+          default_model: string
+          display_name: string
+          enabled: boolean
+          id: string
+          priority: number
+          requests_count: number
+        }
+        ComputedFields: never
+        Insert: {
+          default_model: string
+          display_name: string
+          enabled?: boolean
+          id: string
+          priority: number
+          requests_count?: number
+        }
+        Update: {
+          default_model?: string
+          display_name?: string
+          enabled?: boolean
+          id?: string
+          priority?: number
+          requests_count?: number
+        }
+        Relationships: []
+      }
       ai_settings: {
         Row: {
           gemini_api_key: string | null
@@ -24,6 +165,7 @@ export type Database = {
           updated_at: string
           updated_by: string | null
         }
+        ComputedFields: never
         Insert: {
           gemini_api_key?: string | null
           id: number
@@ -44,6 +186,46 @@ export type Database = {
         }
         Relationships: []
       }
+      site_settings: {
+        Row: {
+          chat_enabled: boolean
+          disabled_subjects: string[]
+          hero_description: string | null
+          hero_title: string | null
+          id: number
+          maintenance: boolean
+          maintenance_message: string
+          site_name: string
+          subject_labels: NonNullable<Json>
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          chat_enabled?: boolean
+          disabled_subjects?: string[]
+          hero_description?: string | null
+          hero_title?: string | null
+          id?: number
+          maintenance?: boolean
+          maintenance_message?: string
+          site_name?: string
+          subject_labels?: NonNullable<Json>
+          updated_at?: string
+        }
+        Update: {
+          chat_enabled?: boolean
+          disabled_subjects?: string[]
+          hero_description?: string | null
+          hero_title?: string | null
+          id?: number
+          maintenance?: boolean
+          maintenance_message?: string
+          site_name?: string
+          subject_labels?: NonNullable<Json>
+          updated_at?: string
+        }
+        Relationships: []
+      }
       user_roles: {
         Row: {
           created_at: string
@@ -51,6 +233,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -78,6 +261,10 @@ export type Database = {
         Returns: boolean
       }
       is_admin: { Args: { _uid: string }; Returns: boolean }
+      record_ai_attempt: {
+        Args: { p_key_id: string; p_provider_id: string }
+        Returns: undefined
+      }
     }
     Enums: {
       app_role: "admin" | "moderator" | "user"
@@ -96,12 +283,12 @@ export type Tables<
   DefaultSchemaTableNameOrOptions extends
     | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
         DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -125,11 +312,11 @@ export type TablesInsert<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema["Tables"]
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -150,11 +337,11 @@ export type TablesUpdate<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema["Tables"]
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -175,11 +362,11 @@ export type Enums<
   DefaultSchemaEnumNameOrOptions extends
     | keyof DefaultSchema["Enums"]
     | { schema: keyof DatabaseWithoutInternals },
-  EnumName extends DefaultSchemaEnumNameOrOptions extends {
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaEnumNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -192,11 +379,11 @@ export type CompositeTypes<
   PublicCompositeTypeNameOrOptions extends
     | keyof DefaultSchema["CompositeTypes"]
     | { schema: keyof DatabaseWithoutInternals },
-  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
-    : never = never,
+    : never) = never,
 > = PublicCompositeTypeNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }

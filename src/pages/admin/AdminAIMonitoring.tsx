@@ -1,485 +1,69 @@
-import { useEffect, useState } from "react";
-import { useOutletContext } from "react-router-dom";
-import { toast } from "sonner";
-import {
-  Loader2,
-  KeyRound,
-  CheckCircle2,
-  AlertTriangle,
-  WifiOff,
-  Save,
-  Zap,
-  Cpu,
-  ArrowUp,
-  ArrowDown,
-  X,
-  Plus,
-  ListOrdered,
-} from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
-
-type Status = "ok" | "invalid" | "offline" | "unset" | "loading";
-
-const STATUS_META: Record<Status, { label: string; color: string; Icon: any }> = {
-  ok: { label: "متصل", color: "text-emerald-500", Icon: CheckCircle2 },
-  invalid: { label: "مفتاح غير صالح", color: "text-destructive", Icon: AlertTriangle },
-  offline: { label: "غير متصل", color: "text-muted-foreground", Icon: WifiOff },
-  unset: { label: "لم يُضبط بعد", color: "text-amber-500", Icon: KeyRound },
-  loading: { label: "جاري الفحص...", color: "text-muted-foreground", Icon: Loader2 },
-};
-
-type ModelOption = { value: string; label: string; group: string };
-
-const MODEL_OPTIONS: ModelOption[] = [
-  { value: "auto", label: "تلقائي (سلسلة احتياطية كاملة)", group: "افتراضي" },
-  { value: "user-gemini", label: "Gemini (مفتاحي الخاص)", group: "افتراضي" },
-  { value: "google/gemini-3-flash-preview", label: "Gemini 3 Flash (Preview)", group: "Google" },
-  { value: "google/gemini-3.1-flash-lite-preview", label: "Gemini 3.1 Flash Lite", group: "Google" },
-  { value: "google/gemini-3.5-flash", label: "Gemini 3.5 Flash", group: "Google" },
-  { value: "google/gemini-2.5-flash", label: "Gemini 2.5 Flash", group: "Google" },
-  { value: "google/gemini-2.5-flash-lite", label: "Gemini 2.5 Flash Lite", group: "Google" },
-  { value: "google/gemini-2.5-pro", label: "Gemini 2.5 Pro", group: "Google" },
-  { value: "google/gemini-3.1-pro-preview", label: "Gemini 3.1 Pro (Preview)", group: "Google" },
-  { value: "openai/gpt-5-nano", label: "GPT-5 Nano", group: "OpenAI" },
-  { value: "openai/gpt-5-mini", label: "GPT-5 Mini", group: "OpenAI" },
-  { value: "openai/gpt-5", label: "GPT-5", group: "OpenAI" },
-  { value: "openai/gpt-5.2", label: "GPT-5.2", group: "OpenAI" },
-  { value: "openai/gpt-5.4-nano", label: "GPT-5.4 Nano", group: "OpenAI" },
-  { value: "openai/gpt-5.4-mini", label: "GPT-5.4 Mini", group: "OpenAI" },
-  { value: "openai/gpt-5.4", label: "GPT-5.4", group: "OpenAI" },
-  { value: "openai/gpt-5.5", label: "GPT-5.5", group: "OpenAI" },
-];
-
-const groupedOptions = MODEL_OPTIONS.reduce<Record<string, ModelOption[]>>((acc, opt) => {
-  (acc[opt.group] ||= []).push(opt);
-  return acc;
-}, {});
-
-const AdminAIMonitoring = () => {
-  const { adminToken } = useOutletContext<{ adminToken: string }>();
-  const [keyInput, setKeyInput] = useState("");
-  const [hasKey, setHasKey] = useState(false);
-  const [status, setStatus] = useState<Status>("loading");
-  const [updatedAt, setUpdatedAt] = useState<string | null>(null);
-  const [preferredModel, setPreferredModel] = useState<string>("auto");
-  const [savedModel, setSavedModel] = useState<string>("auto");
-  const [saving, setSaving] = useState(false);
-  const [savingModel, setSavingModel] = useState(false);
-  const [testing, setTesting] = useState(false);
-  const [modelOrder, setModelOrder] = useState<string[]>([]);
-  const [savedOrder, setSavedOrder] = useState<string[]>([]);
-  const [savingOrder, setSavingOrder] = useState(false);
-
-  const [testError, setTestError] = useState<string | null>(null);
-
-  const refresh = async () => {
-    const { data, error } = await supabase.functions.invoke("admin-ai-settings", {
-      body: { action: "get", token: adminToken },
-    });
-    if (error) {
-      console.error(error);
-      setStatus("offline");
-      return;
-    }
-    const present = Boolean(data?.hasKey);
-    setHasKey(present);
-    setUpdatedAt(data?.updated_at ?? null);
-    const m = (data?.preferred_model as string | null) || "auto";
-    setPreferredModel(m);
-    setSavedModel(m);
-    const order = Array.isArray(data?.model_order) ? (data!.model_order as string[]) : [];
-    setModelOrder(order);
-    setSavedOrder(order);
-    if (!present) setStatus("unset");
-    else if (data?.last_status === "ok") setStatus("ok");
-    else if (data?.last_status === "invalid") setStatus("invalid");
-    else setStatus("offline");
-  };
-
-  useEffect(() => {
-    refresh();
-  }, []);
-
-  const saveKey = async () => {
-    if (!keyInput.trim()) {
-      toast.error("الرجاء إدخال مفتاح صالح");
-      return;
-    }
-    setSaving(true);
-    try {
-      const { error } = await supabase.functions.invoke("admin-ai-settings", {
-        body: { action: "saveKey", token: adminToken, key: keyInput.trim() },
-      });
-      if (error) throw error;
-      toast.success("تم حفظ المفتاح بنجاح");
-      setKeyInput("");
-      await refresh();
-    } catch (e: any) {
-      console.error(e);
-      toast.error(e?.message || "تعذّر حفظ المفتاح");
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const saveModel = async () => {
-    setSavingModel(true);
-    try {
-      const { error } = await supabase.functions.invoke("admin-ai-settings", {
-        body: { action: "saveModel", token: adminToken, preferredModel },
-      });
-      if (error) throw error;
-      setSavedModel(preferredModel);
-      toast.success("تم حفظ النموذج المفضّل");
-    } catch (e: any) {
-      console.error(e);
-      toast.error(e?.message || "تعذّر حفظ النموذج");
-    } finally {
-      setSavingModel(false);
-    }
-  };
-
-  const quickSelect = async (value: string) => {
-    setPreferredModel(value);
-    setSavingModel(true);
-    try {
-      const { error } = await supabase.functions.invoke("admin-ai-settings", {
-        body: { action: "saveModel", token: adminToken, preferredModel: value },
-      });
-      if (error) throw error;
-      setSavedModel(value);
-      toast.success("تم التبديل إلى النموذج");
-    } catch (e: any) {
-      console.error(e);
-      toast.error(e?.message || "تعذّر تبديل النموذج");
-    } finally {
-      setSavingModel(false);
-    }
-  };
-
-  const saveOrder = async () => {
-    setSavingOrder(true);
-    try {
-      const { error } = await supabase.functions.invoke("admin-ai-settings", {
-        body: { action: "saveOrder", token: adminToken, modelOrder },
-      });
-      if (error) throw error;
-      setSavedOrder(modelOrder);
-      toast.success("تم حفظ ترتيب النماذج");
-    } catch (e: any) {
-      console.error(e);
-      toast.error(e?.message || "تعذّر حفظ الترتيب");
-    } finally {
-      setSavingOrder(false);
-    }
-  };
-
-  const moveItem = (idx: number, dir: -1 | 1) => {
-    const next = [...modelOrder];
-    const j = idx + dir;
-    if (j < 0 || j >= next.length) return;
-    [next[idx], next[j]] = [next[j], next[idx]];
-    setModelOrder(next);
-  };
-  const removeItem = (idx: number) => setModelOrder(modelOrder.filter((_, i) => i !== idx));
-  const addToOrder = (m: string) => {
-    if (modelOrder.includes(m)) return;
-    setModelOrder([...modelOrder, m]);
-  };
-  const resetOrder = () => setModelOrder([]);
-
-  const test = async () => {
-    setTesting(true);
-    setStatus("loading");
-    setTestError(null);
-    try {
-      const { data, error } = await supabase.functions.invoke("admin-ai-settings", {
-        body: { action: "test", token: adminToken },
-      });
-      if (error) throw error;
-      const next: Status =
-        data?.status === "ok" ? "ok" : data?.status === "invalid" ? "invalid" : "offline";
-      setStatus(next);
-      if (next === "ok") {
-        toast.success("الاتصال ناجح");
-      } else if (next === "invalid") {
-        const reason = data?.reason || "المفتاح غير صالح";
-        setTestError(reason);
-        toast.error(`المفتاح غير صالح: ${reason}`);
-      } else {
-        const reason = data?.reason || "تعذّر الاتصال";
-        setTestError(reason);
-        toast.error(`تعذّر الاتصال: ${reason}`);
-      }
-    } catch (e: any) {
-      console.error(e);
-      setStatus("offline");
-      const msg = e?.message || "تعذّر إجراء الاختبار";
-      setTestError(msg);
-      toast.error(msg);
-    } finally {
-      setTesting(false);
-      refresh();
-    }
-  };
-
-  const meta = STATUS_META[status];
-  const Icon = meta.Icon;
-  const modelDirty = preferredModel !== savedModel;
-  const orderDirty = JSON.stringify(modelOrder) !== JSON.stringify(savedOrder);
-  const labelOf = (v: string) => MODEL_OPTIONS.find((o) => o.value === v)?.label || v;
-  const availableToAdd = MODEL_OPTIONS.filter(
-    (o) => o.value !== "auto" && o.value !== "user-gemini" && !modelOrder.includes(o.value),
-  );
-  const QUICK_PICKS = [
-    "auto",
-    "user-gemini",
-    "google/gemini-3-flash-preview",
-    "google/gemini-2.5-flash",
-    "openai/gpt-5-mini",
-    "openai/gpt-5",
-  ];
-
-  return (
-    <div className="max-w-3xl space-y-8">
-      <div>
-        <h1 className="text-2xl font-bold mb-1">مراقبة الذكاء الاصطناعي</h1>
-        <p className="text-sm text-muted-foreground">
-          إدارة مفتاح Gemini API والتبديل بين النماذج من مكان واحد.
-        </p>
-      </div>
-
-      {/* الحالة */}
-      <div className="rounded-2xl border border-border bg-card p-6">
-        <div className="flex items-center justify-between p-4 rounded-xl bg-muted/40">
-          <div className="flex items-center gap-3">
-            <Icon
-              className={`w-5 h-5 ${meta.color} ${status === "loading" ? "animate-spin" : ""}`}
-            />
-          <div>
-            <div className="text-sm text-muted-foreground">الحالة</div>
-            <div className={`font-semibold ${meta.color}`}>{meta.label}</div>
-            {testError && (
-              <div className="text-xs text-destructive mt-1 max-w-[220px] leading-relaxed">
-                {testError}
-              </div>
-            )}
-            {updatedAt && !testError && (
-              <div className="text-xs text-muted-foreground mt-1">
-                آخر تحديث: {new Date(updatedAt).toLocaleString("ar")}
-              </div>
-            )}
-          </div>
-          </div>
-          <button
-            onClick={test}
-            disabled={testing || !hasKey}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-border bg-background hover:bg-muted transition disabled:opacity-50 text-sm"
-          >
-            {testing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Zap className="w-4 h-4" />}
-            اختبار الاتصال
-          </button>
-        </div>
-      </div>
-
-      {/* اختيار النموذج */}
-      <div className="rounded-2xl border border-border bg-card p-6 space-y-5">
-        <div className="flex items-center gap-2">
-          <Cpu className="w-5 h-5 text-primary" />
-          <h2 className="font-semibold">النموذج المفضّل</h2>
-        </div>
-        <p className="text-sm text-muted-foreground -mt-2">
-          اختر النموذج الذي يُستخدم أولاً في المحادثة. عند الفشل يتم التحوّل تلقائياً للنماذج
-          الاحتياطية.
-        </p>
-
-        <div className="flex flex-wrap gap-2">
-          {QUICK_PICKS.map((q) => {
-            const active = savedModel === q;
-            return (
-              <button
-                key={q}
-                onClick={() => quickSelect(q)}
-                disabled={savingModel}
-                className={`px-3 py-1.5 rounded-lg text-xs border transition disabled:opacity-50 ${
-                  active
-                    ? "bg-primary text-primary-foreground border-primary"
-                    : "bg-background border-border hover:bg-muted"
-                }`}
-              >
-                {labelOf(q)}
-              </button>
-            );
-          })}
-        </div>
-
-        <select
-          value={preferredModel}
-          onChange={(e) => setPreferredModel(e.target.value)}
-          className="w-full h-11 px-3 rounded-xl border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary"
-        >
-          {Object.entries(groupedOptions).map(([group, opts]) => (
-            <optgroup label={group} key={group}>
-              {opts.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-            </optgroup>
-          ))}
-        </select>
-
-        {preferredModel === "user-gemini" && !hasKey && (
-          <p className="text-xs text-amber-500">
-            يتطلّب هذا الخيار ضبط مفتاح Gemini أدناه أولاً.
-          </p>
-        )}
-
-        <button
-          onClick={saveModel}
-          disabled={savingModel || !modelDirty}
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-primary-foreground font-medium hover:opacity-90 transition disabled:opacity-60"
-        >
-          {savingModel ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-          حفظ النموذج
-        </button>
-      </div>
-
-      {/* ترتيب نماذج الاحتياط */}
-      <div className="rounded-2xl border border-border bg-card p-6 space-y-5">
-        <div className="flex items-center gap-2">
-          <ListOrdered className="w-5 h-5 text-primary" />
-          <h2 className="font-semibold">ترتيب النماذج الاحتياطية</h2>
-        </div>
-        <p className="text-sm text-muted-foreground -mt-2">
-          عند فشل أي نموذج (انقطاع، نفاد الرصيد، تجاوز الحد) يتم التحوّل تلقائياً إلى النموذج
-          التالي في الترتيب. اترك القائمة فارغة لاستخدام الترتيب الافتراضي للموقع.
-        </p>
-
-        {modelOrder.length === 0 ? (
-          <div className="text-sm text-muted-foreground p-4 rounded-xl bg-muted/40 text-center">
-            لا يوجد ترتيب مخصّص — يُستخدم الترتيب الافتراضي.
-          </div>
-        ) : (
-          <ul className="space-y-2">
-            {modelOrder.map((m, idx) => (
-              <li
-                key={m}
-                className="flex items-center gap-2 p-2 pr-3 rounded-xl border border-border bg-background"
-              >
-                <span className="w-6 h-6 flex items-center justify-center rounded-md bg-primary/10 text-primary text-xs font-bold">
-                  {idx + 1}
-                </span>
-                <span className="flex-1 text-sm truncate">{labelOf(m)}</span>
-                <button
-                  onClick={() => moveItem(idx, -1)}
-                  disabled={idx === 0}
-                  className="p-1.5 rounded-md hover:bg-muted disabled:opacity-30"
-                  title="تحريك للأعلى"
-                >
-                  <ArrowUp className="w-4 h-4" />
-                </button>
-                <button
-                  onClick={() => moveItem(idx, 1)}
-                  disabled={idx === modelOrder.length - 1}
-                  className="p-1.5 rounded-md hover:bg-muted disabled:opacity-30"
-                  title="تحريك للأسفل"
-                >
-                  <ArrowDown className="w-4 h-4" />
-                </button>
-                <button
-                  onClick={() => removeItem(idx)}
-                  className="p-1.5 rounded-md hover:bg-destructive/10 text-destructive"
-                  title="إزالة"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-
-        {availableToAdd.length > 0 && (
-          <div>
-            <div className="text-xs text-muted-foreground mb-2">إضافة نموذج إلى الترتيب:</div>
-            <div className="flex flex-wrap gap-2">
-              {availableToAdd.map((o) => (
-                <button
-                  key={o.value}
-                  onClick={() => addToOrder(o.value)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-border bg-background hover:bg-muted text-xs"
-                >
-                  <Plus className="w-3 h-3" /> {o.label}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        <div className="flex flex-wrap gap-2 pt-2">
-          <button
-            onClick={saveOrder}
-            disabled={savingOrder || !orderDirty}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-primary-foreground font-medium hover:opacity-90 transition disabled:opacity-60"
-          >
-            {savingOrder ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-            حفظ الترتيب
-          </button>
-          {modelOrder.length > 0 && (
-            <button
-              onClick={resetOrder}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-border bg-background hover:bg-muted text-sm"
-            >
-              تفريغ الترتيب
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* مفتاح Gemini */}
-      <div className="rounded-2xl border border-border bg-card p-6 space-y-5">
-        <div className="flex items-center gap-2">
-          <KeyRound className="w-5 h-5 text-primary" />
-          <h2 className="font-semibold">مفتاح Gemini API</h2>
-        </div>
-
-        <div>
-          <div className="relative">
-            <KeyRound className="w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-            <input
-              type="password"
-              value={keyInput}
-              onChange={(e) => setKeyInput(e.target.value)}
-              placeholder={hasKey ? "•••••••••••• (مضبوط — اكتب للتغيير)" : "AIza... أو AQ.Ab8..."}
-              className="w-full h-11 pr-10 pl-3 rounded-xl border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary"
-              autoComplete="off"
-            />
-          </div>
-          <p className="text-xs text-muted-foreground mt-2">
-            احصل عليه من{" "}
-            <a
-              href="https://aistudio.google.com/app/apikey"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-primary hover:underline"
-            >
-              Google AI Studio
-            </a>
-            . يُخزَّن بأمان ولا يظهر للمستخدمين النهائيين.
-          </p>
-        </div>
-
-        <button
-          onClick={saveKey}
-          disabled={saving || !keyInput.trim()}
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-primary-foreground font-medium hover:opacity-90 transition disabled:opacity-60"
-        >
-          {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-          حفظ المفتاح
-        </button>
-      </div>
-    </div>
-  );
-};
-
-export default AdminAIMonitoring;
+import { useState } from 'react';
+import { useOutletContext, useNavigate } from 'react-router-dom';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
+import { Brain, Activity, ArrowUp, ArrowDown, Plus, KeyRound, Power, RotateCcw, Pencil, Trash2, Loader2, RefreshCw, Settings, BarChart3, Layers, Save, ShieldCheck } from 'lucide-react';
+import { supabase } from '@/integrations/supabase/client';
+import type { Tables } from '@/integrations/supabase/types';
+type Provider=Tables<'ai_providers'>;
+type Key=Omit<Tables<'ai_provider_keys'>,'encrypted_key'>;
+type Event=Tables<'ai_key_events'>;
+type Site=Tables<'site_settings'>;
+type Dashboard={providers:Provider[];keys:Key[];events:Event[];mode:string;site:Site;models:string[]};
+const MODES=[{id:'multi_failover',label:'متعدد مع failover',desc:'يجرب المزودات بحسب الأولوية، وعند رفض الطلب يحوّل تلقائياً.'},{id:'gemini_only',label:'Gemini فقط',desc:'استعمال مفاتيح Gemini فقط مع تدوير تلقائي.'},{id:'lovable_only',label:'Lovable AI فقط',desc:'استعمال Lovable AI Gateway فقط.'},{id:'auto',label:'تلقائي',desc:'المزودات المباشرة حسب الترتيب ثم Lovable AI عند توفره.'}];
+const STATUS:Record<string,string>={healthy:'سليم',untested:'لم يُختبر',invalid:'غير صالح',quota_exceeded:'تجاوز الحصة',offline:'غير متصل',disabled:'معطل'};
+const EVENTS:Record<string,string>={added:'تمت الإضافة',updated:'تم التحديث',deleted:'تم الحذف',tested:'اختبار',disabled:'تم الإيقاف',enabled:'تم التشغيل',reset:'إعادة تعيين',active:'استخدام',failed:'فشل',auto_failover:'تحويل تلقائي',quota_exceeded:'تجاوز الحصة',invalid:'غير صالح',offline:'غير متصل'};
+const SUBJECTS:Record<string,string>={math:'الرياضيات',physics:'الفيزياء',science:'العلوم الطبيعية',social:'التاريخ والجغرافيا',arabic:'اللغة العربية',french:'اللغة الفرنسية',english:'اللغة الإنجليزية',informatique:'الإعلام الآلي',islamic:'العلوم الإسلامية',arabic_lit:'اللغة العربية وآدابها',french_lit:'الفرنسية (آداب)',english_lit:'الإنجليزية (آداب)',social_lit:'الاجتماعيات (آداب)',math_lit:'الرياضيات (آداب)',informatique_lit:'الإعلام الآلي (آداب)'};
+const panel='rounded-2xl sm:rounded-3xl border border-border bg-gradient-to-br from-card via-card to-secondary/5 p-4 sm:p-6';
+const input='w-full min-w-0 rounded-xl border border-border bg-muted/60 px-3 py-3 text-sm outline-none focus:ring-2 focus:ring-primary';
+const btn='inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-muted/50 px-3 py-2.5 text-xs sm:text-sm transition-colors hover:bg-muted disabled:opacity-40 [&_svg]:h-4 [&_svg]:w-4';
+const primary=btn+' bg-gradient-to-l from-secondary to-primary border-transparent text-primary-foreground font-semibold';
+function Badge({status}:{status:string}){return <span className={`rounded-full px-3 py-1 text-[11px] whitespace-nowrap ${status==='healthy'?'bg-primary/15 text-primary':status==='invalid'||status==='quota_exceeded'?'bg-destructive/15 text-destructive':'bg-muted text-muted-foreground'}`}>{STATUS[status]||status}</span>;}
+function date(value:string|null){return value?new Date(value).toLocaleString('ar-DZ'):'لم يُستخدم بعد';}
+export default function AdminAIMonitoring(){
+ const {adminToken}=useOutletContext<{adminToken:string}>();const navigate=useNavigate(),qc=useQueryClient();
+ const [tab,setTab]=useState('ai');const [deleteKey,setDeleteKey]=useState<Key|null>(null);
+ async function api(body:Record<string,unknown>){const {data,error}=await supabase.functions.invoke('admin-ai-settings',{body:{...body,token:adminToken}});if(error){let message='تعذّر الاتصال، حاول مرة أخرى.';const response=(error as {context?:Response}).context;if(response){if(response.status===401){localStorage.removeItem('admin_session_token');navigate('/admin-login',{replace:true});}try{const payload=await response.json();message=payload.error||message;}catch{/* no response body */}}throw new Error(message);}if(data?.error)throw new Error(data.error);return data;}
+ const query=useQuery<Dashboard>({queryKey:['admin-control',adminToken],queryFn:()=>api({action:'getDashboard'}),refetchInterval:60_000});
+ const mutation=useMutation({mutationFn:api,onSuccess:async data=>{if(data.reason)toast[data.status==='healthy'?'success':'error'](data.reason);else toast.success('تم حفظ التغيير');await qc.invalidateQueries({queryKey:['admin-control']});await qc.invalidateQueries({queryKey:['site-settings']});},onError:(e:Error)=>toast.error(e.message)});
+ const act=(body:Record<string,unknown>)=>mutation.mutateAsync(body);const busy=mutation.isPending;
+ const data=query.data;
+ function reorder(index:number,dir:number){if(!data)return;const ids=data.providers.map(p=>p.id);[ids[index],ids[index+dir]]=[ids[index+dir],ids[index]];void act({action:'reorderProviders',order:ids}).catch(()=>{});}
+ return <div className="mx-auto max-w-5xl space-y-6 min-w-0" dir="rtl">
+  <header className="flex flex-wrap justify-between items-start gap-4"><div><div className="flex items-center gap-2 text-primary text-xs mb-2"><ShieldCheck className="h-4 w-4"/> مساحة المسؤول</div><h1 className="text-2xl sm:text-3xl font-bold">مراقبة الذكاء الاصطناعي</h1><p className="text-muted-foreground text-sm mt-2">تحكم بالموقع والمزودين والمفاتيح من مكان واحد.</p></div><button className={btn} onClick={()=>query.refetch()} disabled={query.isFetching}><RefreshCw/> تحديث</button></header>
+  <nav aria-label="أقسام الإدارة" className="grid grid-cols-2 sm:grid-cols-4 gap-2">{[{id:'ai',label:'الذكاء الاصطناعي',Icon:Brain},{id:'site',label:'إعدادات الموقع',Icon:Settings},{id:'subjects',label:'المواد الدراسية',Icon:Layers},{id:'stats',label:'إحصائيات الاستخدام',Icon:BarChart3}].map(t=><button key={t.id} className={`${btn} ${tab===t.id?'border-primary bg-primary/10 text-primary':''}`} aria-pressed={tab===t.id} onClick={()=>setTab(t.id)}><t.Icon/>{t.label}</button>)}</nav>
+  {query.isLoading?<div className={panel+' flex items-center gap-3'}><Loader2 className="animate-spin h-5 w-5"/> جارٍ تحميل الإعدادات...</div>:query.isError?<div role="alert" className={panel}><p className="text-destructive">{query.error.message}</p><button className={btn+' mt-4'} onClick={()=>query.refetch()}>إعادة المحاولة</button></div>:data&&<>
+  {tab==='ai'&&<>
+   <section className={panel}><h2 className="flex items-center gap-3 font-bold text-lg sm:text-xl"><Brain className="text-primary h-6 w-6"/> وضع تشغيل الذكاء الاصطناعي</h2><p className="text-sm text-muted-foreground mt-2 mb-5">تحكم كامل في طريقة اختيار المزود. التغيير يُطبق على الطلب التالي.</p><div className="grid sm:grid-cols-2 gap-3">{MODES.map(m=><button key={m.id} onClick={()=>void act({action:'setMode',mode:m.id}).catch(()=>{})} disabled={busy} aria-pressed={data.mode===m.id} className={`text-right rounded-2xl p-5 border transition-all ${data.mode===m.id?'border-primary bg-gradient-to-l from-secondary/15 to-primary/15 ring-1 ring-primary/40':'border-border bg-muted/30 hover:border-primary/40'}`}><div className="flex justify-between gap-2 items-center mb-2"><span className="font-bold text-base">{m.label}</span>{data.mode===m.id&&<span className="text-[11px] text-primary bg-primary/15 rounded-full px-3 py-1">مفعّل</span>}</div><p className="text-muted-foreground text-sm leading-6">{m.desc}</p></button>)}</div><p className="mt-4 text-xs text-muted-foreground leading-6">لا يضمن التحويل استمرار الخدمة عند نفاد الرصيد أو توقف جميع المزودين. لا نكرر طلباً بدأ بث إجابته.</p></section>
+   <section className={panel}><h2 className="flex items-center gap-3 font-bold text-lg"><Activity className="h-5 w-5 text-primary"/> أولوية المزودات (Failover)</h2><p className="text-sm text-muted-foreground mt-2 mb-5">إذا تعذّر استخدام كل مفاتيح المزود ينتقل إلى التالي حسب هذا الترتيب.</p><ol className="space-y-2">{data.providers.map((p,i)=><li key={p.id} className="flex items-center gap-3 rounded-2xl border border-border bg-primary/5 p-3"><span className="h-9 w-9 shrink-0 rounded-full bg-primary/15 text-primary grid place-items-center font-bold">{i+1}</span><span className="font-bold flex-1 min-w-0 truncate" dir="ltr">{p.display_name}</span><span className="text-xs text-muted-foreground">{p.enabled?'ON':'OFF'}</span><button className={btn+' !p-2.5'} disabled={busy||i===0} aria-label={`رفع ${p.display_name}`} onClick={()=>reorder(i,-1)}><ArrowUp/></button><button className={btn+' !p-2.5'} disabled={busy||i===data.providers.length-1} aria-label={`خفض ${p.display_name}`} onClick={()=>reorder(i,1)}><ArrowDown/></button></li>)}</ol></section>
+   {data.providers.map(p=><ProviderCard key={p.id} p={p} keys={data.keys.filter(k=>k.provider_id===p.id)} models={data.models} busy={busy} act={act} onDelete={setDeleteKey}/>)}
+   <section className={panel}><h2 className="flex gap-3 items-center font-bold text-lg"><Activity className="h-5 w-5 text-primary"/> سجل تحويلات المفاتيح</h2><p className="text-muted-foreground text-xs mt-2 mb-4">آخر 50 عملية فعلية — لا يتضمن قيم المفاتيح.</p><div className="space-y-2 max-h-96 overflow-y-auto">{data.events.length?data.events.map(e=><div key={e.id} className="rounded-xl border border-border bg-muted/30 p-3 text-xs"><div className="flex flex-wrap gap-2 items-center"><span className="bg-secondary/15 text-secondary rounded-full px-2 py-1">{EVENTS[e.event_type]||e.event_type}</span><strong>{e.key_name||e.provider_id}</strong><time className="text-muted-foreground mr-auto">{date(e.created_at)}</time></div><p className="text-muted-foreground mt-2 break-words" dir="auto">{e.message}</p></div>):<p className="text-muted-foreground py-8 text-center">لا توجد عمليات مسجلة بعد.</p>}</div></section>
+  </>}
+  {tab==='site'&&<SiteEditor key={data.site.updated_at} site={data.site} busy={busy} act={act}/>}
+  {tab==='subjects'&&<SubjectsEditor key={data.site.updated_at} site={data.site} busy={busy} act={act}/>}
+  {tab==='stats'&&<section className={panel}><h2 className="text-xl font-bold mb-2">إحصائيات الاستخدام</h2><p className="text-sm text-muted-foreground mb-5">محاولات توليد الإجابات منذ تفعيل لوحة المراقبة، بما فيها المحاولات التي فشلت. لا تشمل زيارات الموقع.</p><div className="grid grid-cols-2 gap-3 mb-5"><Stat label="إجمالي محاولات الطلبات" value={data.providers.reduce((n,p)=>n+Number(p.requests_count),0)}/><Stat label="المفاتيح المسجلة" value={data.keys.length}/></div><div className="space-y-3">{data.providers.map(p=><div key={p.id} className="rounded-xl bg-muted/40 p-4 flex justify-between"><span>{p.display_name}</span><strong className="text-primary">{p.requests_count} طلب</strong></div>)}</div></section>}
+  </>}
+  {deleteKey&&<div className="fixed inset-0 z-50 bg-background/80 backdrop-blur flex items-center justify-center p-4"><section role="dialog" aria-modal="true" aria-label="حذف المفتاح" className={panel+' max-w-sm w-full shadow-2xl'}><h2 className="font-bold mb-3">حذف المفتاح</h2><p className="text-sm text-muted-foreground">هل تريد حذف «{deleteKey.name}» نهائياً؟</p><div className="flex gap-2 mt-5"><button disabled={busy} className={btn+' text-destructive'} onClick={()=>void act({action:'deleteKey',id:deleteKey.id}).then(()=>setDeleteKey(null)).catch(()=>{})}><Trash2/> تأكيد الحذف</button><button disabled={busy} className={btn} onClick={()=>setDeleteKey(null)}>إلغاء</button></div></section></div>}
+ </div>;
+}
+type Action=(body:Record<string,unknown>)=>Promise<unknown>;
+function Stat({label,value}:{label:string;value:number}){return <div className="rounded-2xl border border-border bg-muted/30 p-4"><p className="text-xs text-muted-foreground mb-2">{label}</p><strong className="text-2xl text-primary">{value.toLocaleString('ar-DZ')}</strong></div>;}
+function ProviderCard({p,keys,models,busy,act,onDelete}:{p:Provider;keys:Key[];models:string[];busy:boolean;act:Action;onDelete:(k:Key)=>void}){
+ const [name,setName]=useState(''),[secret,setSecret]=useState(''),[edit,setEdit]=useState<Key|null>(null),[model,setModel]=useState(p.default_model);
+ async function save(e:React.FormEvent){e.preventDefault();try{await act({action:edit?'updateKey':'addKey',providerId:p.id,...edit?{id:edit.id}:{},name,...secret?{key:secret}:{}});setSecret('');setName('');setEdit(null);}catch{/* mutation shows error */}}
+ const active=keys.find(k=>k.enabled&&k.status==='healthy');
+ return <section className={panel} aria-label={`مزود ${p.display_name}`}><div className="flex items-center justify-between gap-3 mb-5"><div className="flex items-center gap-3"><div className="rounded-2xl bg-gradient-to-br from-primary/20 to-secondary/30 p-3"><Brain className="h-6 w-6 text-primary"/></div><div><h2 className="font-bold text-xl" dir="ltr">{p.display_name}</h2><p className="text-xs text-muted-foreground mt-1">{p.id==='lovable'?'اتصال مدمج — لا يحتاج مفتاحاً':`${keys.length} مفاتيح مسجلة`}</p></div></div><button className={btn+(p.enabled?' text-primary':' text-muted-foreground')} aria-label={`تشغيل أو إيقاف ${p.display_name}`} disabled={busy} onClick={()=>void act({action:'updateProvider',providerId:p.id,enabled:!p.enabled}).catch(()=>{})}><Power/>{p.enabled?'ON':'OFF'}</button></div>
+ <form onSubmit={e=>{e.preventDefault();void act({action:'updateProvider',providerId:p.id,model}).catch(()=>{});}} className="space-y-2 mb-5"><label className="text-sm text-muted-foreground" htmlFor={`model-${p.id}`}>نموذج {p.display_name}</label><div className="flex flex-col sm:flex-row gap-2">{p.id==='lovable'?<select id={`model-${p.id}`} className={input} value={model} onChange={e=>setModel(e.target.value)}>{[...new Set([p.default_model,...models])].map(m=><option key={m} value={m}>{m}</option>)}</select>:<input id={`model-${p.id}`} dir="ltr" className={input} value={model} onChange={e=>setModel(e.target.value)} required/>}<button className={btn+' shrink-0'} disabled={busy||model===p.default_model}><Save/> حفظ النموذج</button></div><p className="text-[11px] text-muted-foreground">يطبق على جميع مفاتيح هذا المزود، مع نفس منهجية الحل.</p></form>
+ {p.id!=='lovable'&&<><div className="rounded-xl border border-border p-4 text-sm mb-4"><p className="text-muted-foreground text-xs mb-1">آخر مفتاح سليم في {p.display_name}</p>{active?active.name:'لا يوجد مفتاح سليم بعد.'}</div><div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5"><Stat label="المفاتيح" value={keys.length}/><Stat label="سليمة" value={keys.filter(k=>k.enabled&&k.status==='healthy').length}/><Stat label="معطلة أو غير صالحة" value={keys.filter(k=>!k.enabled||['invalid','quota_exceeded'].includes(k.status)).length}/><Stat label="إجمالي الطلبات" value={Number(p.requests_count)}/></div>
+ <form onSubmit={save} className="rounded-2xl border border-primary/25 bg-primary/5 p-3 space-y-2 mb-5"><input className={input} aria-label={`اسم مفتاح ${p.display_name}`} placeholder="اسم المفتاح (مثال: Main)" value={name} onChange={e=>setName(e.target.value)} required maxLength={80}/><input className={input} aria-label={`قيمة مفتاح ${p.display_name}`} placeholder={edit?'اتركه فارغاً للاحتفاظ بالمفتاح':'الصق مفتاح API هنا'} type="password" autoComplete="off" dir="ltr" value={secret} onChange={e=>setSecret(e.target.value)} required={!edit}/><button className={primary+' w-full'} disabled={busy}><Plus/>{edit?'حفظ التعديل':'إضافة'}</button>{edit&&<button type="button" className={btn+' w-full'} onClick={()=>{setEdit(null);setName('');setSecret('');}}>إلغاء التعديل</button>}<p className="text-[11px] text-muted-foreground text-center">يُحفظ مشفراً، ولا يُعرض بعد الحفظ.</p></form>
+ <div className="space-y-3">{keys.map(k=><article key={k.id} className="rounded-2xl border border-border bg-muted/30 p-4"><div className="flex justify-between gap-2 mb-2"><strong className="break-words">{k.name}</strong><Badge status={k.enabled?k.status:'disabled'}/></div><p className="text-muted-foreground text-xs">مفتاح محجوب • طلبات: {k.requests_count}</p><p className="text-xs text-muted-foreground mt-2">آخر استعمال: {date(k.last_used_at)}</p>{k.last_error&&<p className="text-destructive text-xs mt-3 break-words leading-6" dir="auto">{k.last_error}</p>}<div className="flex flex-wrap gap-2 mt-4"><button className={btn+' text-primary'} disabled={busy} onClick={()=>void act({action:'testKey',id:k.id}).catch(()=>{})}>اختبار</button><button className={btn} disabled={busy} onClick={()=>void act({action:'toggleKey',id:k.id,enabled:!k.enabled}).catch(()=>{})}><Power/>{k.enabled?'إيقاف':'تشغيل'}</button><button className={btn} disabled={busy} onClick={()=>void act({action:'resetKey',id:k.id}).catch(()=>{})}><RotateCcw/>إعادة تعيين</button><button className={btn} disabled={busy} onClick={()=>{setEdit(k);setName(k.name);setSecret('');}}><Pencil/>تعديل</button><button className={btn+' text-destructive'} disabled={busy} aria-label={`حذف ${k.name}`} onClick={()=>onDelete(k)}><Trash2/></button></div></article>)}</div></>}
+ </section>;
+}
+function SiteEditor({site,busy,act}:{site:Site;busy:boolean;act:Action}){
+ const [draft,setDraft]=useState(site);
+ return <section className={panel}><h2 className="text-xl font-bold mb-5">إعدادات الموقع</h2><form className="space-y-5" onSubmit={e=>{e.preventDefault();void act({action:'saveSite',site:draft}).catch(()=>{});}}>{[{id:'site_name',label:'اسم الموقع'},{id:'hero_title',label:'عنوان المقدمة'},{id:'hero_description',label:'وصف المقدمة'},{id:'maintenance_message',label:'رسالة الصيانة وإيقاف المحادثة'}].map(f=><div key={f.id}><label htmlFor={f.id} className="block text-sm mb-2">{f.label}</label><textarea id={f.id} className={input} rows={f.id==='hero_description'?3:2} value={String(draft[f.id as keyof Site]||'')} onChange={e=>setDraft({...draft,[f.id]:e.target.value})}/></div>)}<label className="flex gap-3 items-center p-4 bg-muted/30 rounded-xl"><input type="checkbox" checked={draft.maintenance} onChange={e=>setDraft({...draft,maintenance:e.target.checked})}/> وضع الصيانة (لا يمنع دخول المسؤول)</label><label className="flex gap-3 items-center p-4 bg-muted/30 rounded-xl"><input type="checkbox" checked={draft.chat_enabled} onChange={e=>setDraft({...draft,chat_enabled:e.target.checked})}/> السماح بالمحادثة</label><button className={primary} disabled={busy}><Save/> حفظ إعدادات الموقع</button></form></section>;
+}
+function SubjectsEditor({site,busy,act}:{site:Site;busy:boolean;act:Action}){
+ const [disabled,setDisabled]=useState(site.disabled_subjects),[labels,setLabels]=useState<Record<string,string>>((site.subject_labels as Record<string,string>)||{});
+ return <section className={panel}><h2 className="text-xl font-bold mb-2">المواد الدراسية</h2><p className="text-sm text-muted-foreground mb-5">تغيير أسماء المواد أو إخفاؤها. المنهجية التعليمية لكل مادة تبقى محفوظة.</p><div className="space-y-3">{Object.entries(SUBJECTS).map(([id,label])=><div key={id} className="flex items-center gap-3 p-3 bg-muted/30 rounded-xl"><input aria-label={`إتاحة ${label}`} type="checkbox" checked={!disabled.includes(id)} onChange={e=>setDisabled(e.target.checked?disabled.filter(s=>s!==id):[...disabled,id])}/><input className={input} aria-label={`اسم ${label}`} value={labels[id]||label} onChange={e=>setLabels({...labels,[id]:e.target.value})}/></div>)}</div><button className={primary+' mt-5'} disabled={busy} onClick={()=>void act({action:'saveSite',site:{...site,disabled_subjects:disabled,subject_labels:labels}}).catch(()=>{})}><Save/> حفظ المواد</button></section>;
+}
