@@ -5,6 +5,7 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useTheme } from "@/hooks/useTheme";
+import { useSiteSettings } from "@/hooks/useSiteSettings";
 
 
 const LandingPage = lazy(() => import("./pages/LandingPage"));
@@ -30,6 +31,18 @@ const queryClient = new QueryClient({
 const RouteFallback = () => (
   <div className="min-h-screen bg-background" aria-hidden="true" />
 );
+
+function SiteGate({ children }: { children: React.ReactNode }) {
+  const location = useLocation();
+  const { data, isLoading } = useSiteSettings();
+  const adminPath = location.pathname === "/admin-login" || location.pathname === "/admin" || location.pathname.startsWith("/admin/");
+  if (adminPath) return <>{children}</>;
+  if (isLoading) return <RouteFallback />;
+  const subject = new URLSearchParams(location.search).get("subject") || "math";
+  const blocked = data?.maintenance || (location.pathname === "/solver" && (!data?.chat_enabled || data?.disabled_subjects.includes(subject)));
+  if (blocked) return <main dir="rtl" className="min-h-screen flex items-center justify-center px-6 bg-background"><div className="max-w-md rounded-3xl border border-primary/30 bg-card p-8 text-center"><h1 className="text-2xl font-bold mb-4">{data?.maintenance ? "الموقع قيد الصيانة" : "المحادثة غير متاحة حالياً"}</h1><p className="text-muted-foreground leading-7">{data?.maintenance_message}</p></div></main>;
+  return <>{children}</>;
+}
 
 /** Persist the current route so the PWA reopens where the user left off. */
 function RouteRestorer() {
@@ -71,6 +84,7 @@ const AppContent = () => {
   return (
     <BrowserRouter>
       <RouteRestorer />
+      <SiteGate>
       <Suspense fallback={<RouteFallback />}>
         <Routes>
           <Route path="/" element={<LandingPage />} />
@@ -86,6 +100,7 @@ const AppContent = () => {
           <Route path="*" element={<NotFound />} />
         </Routes>
       </Suspense>
+      </SiteGate>
     </BrowserRouter>
   );
 };

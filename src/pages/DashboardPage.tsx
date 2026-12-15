@@ -1,6 +1,7 @@
 import { Link, useSearchParams } from "react-router-dom";
 import { memo, useState } from "react";
 import { motion } from "framer-motion";
+import { useSiteSettings } from "@/hooks/useSiteSettings";
 import {
   Calculator, FlaskConical, BookOpen, Globe, Brain,
   Monitor, Languages, PenTool, GraduationCap, Beaker, Sparkles
@@ -42,13 +43,17 @@ const literatureSubjects: Subject[] = [
 type Branch = "science" | "literature";
 
 const DashboardPage = () => {
+  const { data: site } = useSiteSettings();
   const [searchParams] = useSearchParams();
   const [branch, setBranch] = useState<Branch>(() => {
     const param = searchParams.get("branch");
     return param === "literature" ? "literature" : "science";
   });
 
-  const subjects = branch === "science" ? scienceSubjects : literatureSubjects;
+  const labels = (site?.subject_labels || {}) as Record<string, string>;
+  const subjects = (branch === "science" ? scienceSubjects : literatureSubjects)
+    .filter(sub => !site?.disabled_subjects.includes(sub.id))
+    .map(sub => ({ ...sub, label: labels[sub.id] || sub.label }));
 
   return (
     <div className="min-h-screen bg-background" dir="rtl">
@@ -58,7 +63,7 @@ const DashboardPage = () => {
             <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-primary to-secondary flex items-center justify-center">
               <Brain className="w-5 h-5 text-primary-foreground" />
             </div>
-            <span className="text-lg font-bold gradient-text">EduDZ AI Pro</span>
+            <span className="text-lg font-bold gradient-text">{site?.site_name || "EduDZ AI Pro"}</span>
           </Link>
           <div className="flex items-center gap-3">
             <Link to="/solver" className="text-sm bg-primary text-primary-foreground px-4 py-2 rounded-lg hover:opacity-90 transition-opacity">

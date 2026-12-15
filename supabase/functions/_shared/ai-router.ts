@@ -27,7 +27,8 @@ function gatewayModel(value:string) { return gatewayModels.find(m=>m===value); }
 async function gateway(model:string,messages:EducationalMessage[]) {
  const selected=gatewayModel(model);
  if(!selected)throw new ProviderFailure(400,'النموذج غير مدعوم في خدمة المحادثة؛ اختر نموذجاً متاحاً في القائمة.');
- const stream=await streamChatCompletion({model:selected,messages});
+ const compatible = messages.map(m => m.role === 'user' ? {role:'user' as const,content:m.content} : {role:m.role,content:typeof m.content === 'string' ? m.content : m.content.filter(p=>p.type==='text').map(p=>p.text).join('\n')});
+ const stream=await (selected === 'google/gemini-3-flash-preview' ? streamChatCompletion({model:'google/gemini-3-flash-preview',messages:compatible}) : selected === 'google/gemini-3.8-flash' ? streamChatCompletion({model:'google/gemini-3.8-flash',messages:compatible}) : selected === 'openai/gpt-6-luna' ? streamChatCompletion({model:'openai/gpt-6-luna',messages:compatible}) : streamChatCompletion({model:'openai/gpt-6-sol',messages:compatible}));
  return stream.toResponse();
 }
 export async function routeAI(messages:EducationalMessage[],gemini:(messages:EducationalMessage[],key:string,model:string)=>Promise<Response>) {

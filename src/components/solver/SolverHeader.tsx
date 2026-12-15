@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { Brain, Sparkles, ArrowRight, History, Sun, Moon } from "lucide-react";
 import { useTheme } from "@/hooks/useTheme";
+import { useSiteSettings } from "@/hooks/useSiteSettings";
 
 const subjectLabels: Record<string, string> = {
   math: "الرياضيات",
@@ -27,6 +28,8 @@ interface SolverHeaderProps {
 
 const SolverHeader = ({ subject, onToggleSidebar }: SolverHeaderProps) => {
   const { theme, toggleTheme } = useTheme();
+  const { data: site } = useSiteSettings();
+  const labels = (site?.subject_labels || {}) as Record<string, string>;
 
   return (
     <header className="border-b border-border bg-background/80 backdrop-blur-xl sticky top-0 z-50">
@@ -39,7 +42,7 @@ const SolverHeader = ({ subject, onToggleSidebar }: SolverHeaderProps) => {
             <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-primary to-secondary flex items-center justify-center">
               <Brain className="w-4 h-4 text-primary-foreground" />
             </div>
-            <span className="font-semibold text-sm">{subjectLabels[subject] || "حل الفروض"}</span>
+            <span className="font-semibold text-sm">{labels[subject] || subjectLabels[subject] || "حل الفروض"}</span>
           </div>
         </div>
         <div className="flex items-center gap-2">

@@ -1,6 +1,7 @@
 import { memo, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
+import { useSiteSettings } from "@/hooks/useSiteSettings";
 import { Brain, BookOpen, FlaskConical, Calculator, Globe, Sparkles, Upload, BarChart3, Shield, MessageSquare, GraduationCap, UserCircle2, X, Send } from "lucide-react";
 
 const DeveloperInfoModal = ({ open, onClose }: { open: boolean; onClose: () => void }) => (
@@ -91,6 +92,7 @@ const DeveloperInfoModal = ({ open, onClose }: { open: boolean; onClose: () => v
 );
 
 const Navbar = memo(function Navbar() {
+  const { data: site } = useSiteSettings();
   const [devOpen, setDevOpen] = useState(false);
   useEffect(() => {
     const handler = () => setDevOpen(true);
@@ -104,7 +106,7 @@ const Navbar = memo(function Navbar() {
           <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-primary to-secondary flex items-center justify-center">
             <Brain className="w-5 h-5 text-primary-foreground" />
           </div>
-          <span className="text-base sm:text-lg font-bold gradient-text">EduDZ AI Pro</span>
+          <span className="text-base sm:text-lg font-bold gradient-text">{site?.site_name || "EduDZ AI Pro"}</span>
         </Link>
         <div className="flex items-center gap-2 sm:gap-3">
           <Link to="/subjects" className="text-xs sm:text-sm bg-primary text-primary-foreground px-3 sm:px-4 py-2 rounded-lg hover:opacity-90 transition-opacity">تصفح المواد</Link>
@@ -138,6 +140,7 @@ const steps = [
 ];
 
 const LandingPage = () => {
+  const { data: site } = useSiteSettings();
   return (
     <div className="min-h-screen bg-background" dir="rtl">
       <Navbar />
@@ -155,15 +158,19 @@ const LandingPage = () => {
             </div>
 
             <h1 className="text-4xl sm:text-5xl md:text-7xl font-bold leading-tight mb-4 sm:mb-6">
+              {site?.hero_title ? <span className="gradient-text">{site.hero_title}</span> : <>
               <span className="gradient-text">مساعدك الذكي</span>
               <br />
               <span className="text-foreground">لحل الفروض والاختبارات</span>
+              </>}
             </h1>
 
             <p className="text-base sm:text-lg md:text-xl text-muted-foreground max-w-2xl mx-auto mb-8 sm:mb-10 leading-relaxed px-4">
+              {site?.hero_description || <>
               منصة ذكية مخصصة لتلاميذ السنة أولى ثانوي في الجزائر.
               <br className="hidden sm:block" />
               حلول منهجية، رسوم بيانية تلقائية، وتفسيرات واضحة.
+              </>}
             </p>
 
             <div className="flex flex-col items-center justify-center gap-3">
@@ -285,9 +292,9 @@ const LandingPage = () => {
             <div className="w-6 h-6 rounded-md bg-gradient-to-br from-primary to-secondary flex items-center justify-center">
               <Brain className="w-3.5 h-3.5 text-primary-foreground" />
             </div>
-            <span className="font-bold text-sm gradient-text">EduDZ AI Pro</span>
+            <span className="font-bold text-sm gradient-text">{site?.site_name || "EduDZ AI Pro"}</span>
           </div>
-          <p className="text-muted-foreground text-xs">© 2026 EduDZ AI Pro — مخصص لتلاميذ 1AS الجزائر 🇩🇿</p>
+          <p className="text-muted-foreground text-xs">© 2026 {site?.site_name || "EduDZ AI Pro"} — مخصص لتلاميذ 1AS الجزائر 🇩🇿</p>
           <p className="text-muted-foreground text-xs mt-2">Developed by Ayoub Labidi</p>
         </div>
       </footer>

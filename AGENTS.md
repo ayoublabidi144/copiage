@@ -1,0 +1,6 @@
+# Project architecture
+- Admin controls use password-verified `admin-ai-settings` actions; browser storage is a navigation convenience, never authority for server writes.
+- Provider keys use AES-GCM encryption server-side in `_shared/admin-control.ts`; return metadata only, never key-derived values.
+- `_shared/control-policy.ts` owns routing rules so modes, ordering and key eligibility stay testable independently of provider transports.
+- Gateway inference uses `@lovable.dev/ai-gateway`; never replay final SDK failures or a delivered stream, which may already have incurred usage.
+- Public site settings are read with the shared TanStack Query hook; server-side chat enforces maintenance and disabled subjects independently.
