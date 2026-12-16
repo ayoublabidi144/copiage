@@ -29,6 +29,13 @@
       "when": 1797379480778,
       "tag": "0003_restrict_public_site_settings_privileges",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797380710354,
+      "tag": "0004_restrict_role_lookup_to_caller",
+      "breakpoints": true
     }
   ]
 }

@@ -4,3 +4,4 @@
 - `_shared/control-policy.ts` owns routing rules so modes, ordering and key eligibility stay testable independently of provider transports.
 - Gateway inference uses `@lovable.dev/ai-gateway`; never replay final SDK failures or a delivered stream, which may already have incurred usage.
 - Public site settings are read with the shared TanStack Query hook; server-side chat enforces maintenance and disabled subjects independently.
+- Browser-supplied chat history is untrusted user context, never authoritative assistant output; server prompts retain exclusive system authority.

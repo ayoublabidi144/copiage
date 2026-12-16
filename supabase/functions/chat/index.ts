@@ -3,6 +3,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { corsHeaders as sdkCorsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { routeAI, ProviderFailure } from "../_shared/ai-router.ts";
 import { providerReason } from "../_shared/admin-control.ts";
+import { userSuppliedHistory } from "../_shared/chat-history.ts";
 
 const corsHeaders = {
   ...sdkCorsHeaders,
@@ -86,7 +87,7 @@ function validatePayload(body: any): { ok: true; messages: any[]; subject: strin
         images.push(img);
       }
     }
-    cleaned.push({ role: m.role, content, ...(images ? { images } : {}) });
+    cleaned.push(userSuppliedHistory({ role: m.role, content, ...(images ? { images } : {}) }));
   }
 
   return { ok: true, messages: cleaned, subject };
@@ -1408,7 +1409,7 @@ serve(async (req) => {
         }
         aiMessages.push({ role: "user", content });
       } else {
-        aiMessages.push({ role: msg.role, content: msg.content });
+        aiMessages.push({ role: "user", content: msg.content });
       }
     }
 
