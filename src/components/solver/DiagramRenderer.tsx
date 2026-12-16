@@ -22,6 +22,28 @@ interface DiagramData {
 
 const NODE_COLORS = ["#0891b2", "#16a34a", "#9333ea", "#dc2626", "#ea580c", "#2563eb", "#d97706"];
 
+function wrapLabel(label: string, maxChars: number) {
+  const words = label.trim().split(/\s+/);
+  const lines: string[] = [];
+  let current = "";
+
+  for (const word of words) {
+    const candidate = current ? `${current} ${word}` : word;
+    if (candidate.length <= maxChars) {
+      current = candidate;
+    } else {
+      if (current) lines.push(current);
+      current = word;
+    }
+  }
+  if (current) lines.push(current);
+
+  if (lines.length <= 3) return lines;
+  const kept = lines.slice(0, 3);
+  kept[2] = `${kept[2].slice(0, Math.max(1, maxChars - 1))}…`;
+  return kept;
+}
+
 interface LayoutNode {
   id: string;
   label: string;
@@ -46,7 +68,7 @@ const DiagramRenderer = ({ data }: { data: DiagramData }) => {
     const forceVertical = isMobile;
     const isVertical = forceVertical || !data.direction || data.direction === "TB" || data.direction === "BT";
     const nodeW = isMobile ? 140 : 180;
-    const nodeH = isMobile ? 44 : 52;
+    const nodeH = isMobile ? 56 : 60;
     const gapX = isMobile ? 30 : 50;
     const gapY = isMobile ? 50 : 70;
 
@@ -145,6 +167,8 @@ const DiagramRenderer = ({ data }: { data: DiagramData }) => {
           height={svgHeight}
           viewBox={`0 0 ${svgWidth} ${svgHeight}`}
           className="max-w-full h-auto"
+          role="img"
+          aria-label={data.title || "مخطط علمي"}
         >
           <defs>
             {layoutEdges.map((_, i) => (
@@ -196,7 +220,15 @@ const DiagramRenderer = ({ data }: { data: DiagramData }) => {
                 textAnchor="middle" dominantBaseline="central"
                 fill="hsl(var(--foreground))" fontSize={fontSize} fontWeight={600}
                 fontFamily="'IBM Plex Sans Arabic', sans-serif">
-                {node.label}
+                {wrapLabel(node.label, isMobile ? 17 : 23).map((line, lineIndex, lines) => (
+                  <tspan
+                    key={lineIndex}
+                    x={node.x + node.w / 2}
+                    y={node.y + node.h / 2 + (lineIndex - (lines.length - 1) / 2) * (fontSize + 4)}
+                  >
+                    {line}
+                  </tspan>
+                ))}
               </text>
             </g>
           ))}

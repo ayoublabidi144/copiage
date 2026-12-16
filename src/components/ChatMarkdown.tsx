@@ -30,6 +30,7 @@ import FunctionChart from "@/components/solver/FunctionChart";
 import DiagramRenderer from "@/components/solver/DiagramRenderer";
 import OrthonormalChart, { type OrthonormalData } from "@/components/solver/OrthonormalChart";
 import VariationTable, { type VariationTableData } from "@/components/solver/VariationTable";
+import { diagramFallbackTitle, parseDiagramData, type DiagramData } from "@/lib/diagramContent";
 
 interface ChatMarkdownProps {
   content: string;
@@ -55,25 +56,19 @@ interface GraphData {
   }[];
 }
 
-interface DiagramData {
-  title?: string;
-  direction?: "TB" | "LR" | "RL" | "BT";
-  nodes: { id: string; label: string; color?: string }[];
-  edges: { from: string; to: string; label?: string }[];
-}
-
 const GRAPH_REGEX = /```graph\s*([\s\S]*?)```/g;
-const DIAGRAM_REGEX = /```diagram\s*([\s\S]*?)```/g;
+const DIAGRAM_REGEX = /```diagram\s*([\s\S]*?)(?:```|$)/g;
 const VARIATION_REGEX = /```variation\s*([\s\S]*?)```/g;
 
 type Part =
   | { type: "text"; value: string }
   | { type: "graph"; value: GraphData }
   | { type: "diagram"; value: DiagramData }
+  | { type: "diagram-error"; value: string }
   | { type: "orthonormal"; value: OrthonormalData }
   | { type: "variation"; value: VariationTableData };
 
-function extractParts(content: string): Part[] {
+export function extractParts(content: string): Part[] {
   const parts: Part[] = [];
   const allMatches: { index: number; length: number; part: Part }[] = [];
 
@@ -89,12 +84,14 @@ function extractParts(content: string): Part[] {
   }
 
   for (const match of content.matchAll(DIAGRAM_REGEX)) {
-    try {
-      const diagramData = JSON.parse(match[1]) as DiagramData;
-      if (diagramData.nodes?.length) {
-        allMatches.push({ index: match.index!, length: match[0].length, part: { type: "diagram", value: diagramData } });
-      }
-    } catch { /* invalid JSON */ }
+    const diagramData = parseDiagramData(match[1]);
+    allMatches.push({
+      index: match.index!,
+      length: match[0].length,
+      part: diagramData
+        ? { type: "diagram", value: diagramData }
+        : { type: "diagram-error", value: diagramFallbackTitle(match[1]) },
+    });
   }
 
   for (const match of content.matchAll(VARIATION_REGEX)) {
@@ -246,6 +243,12 @@ const ChatMarkdown = ({ content }: ChatMarkdownProps) => {
     <div className="prose prose-sm max-w-none text-right chat-markdown dark:prose-invert" dir="rtl">
       {parts.map((part, i) => {
         if (part.type === "graph") return <FunctionChart key={i} data={part.value as any} />;
+        if (part.type === "diagram-error") return (
+          <div key={i} role="note" className="my-4 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-center">
+            <p className="font-semibold text-foreground">تعذّر عرض {part.value}</p>
+            <p className="mt-1 text-xs leading-6 text-muted-foreground">بيانات الرسم غير مكتملة. أعد توليد الإجابة لإظهار المخطط بدلاً من الكود.</p>
+          </div>
+        );
         if (part.type === "diagram") return <div key={i} className="diagram-container"><DiagramRenderer data={part.value as DiagramData} /></div>;
         if (part.type === "orthonormal") return <div key={i} className="chart-container"><OrthonormalChart data={part.value as OrthonormalData} /></div>;
         if (part.type === "variation") return <VariationTable key={i} data={part.value as VariationTableData} />;

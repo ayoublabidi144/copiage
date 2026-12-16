@@ -5,3 +5,4 @@
 - Gateway inference uses `@lovable.dev/ai-gateway`; never replay final SDK failures or a delivered stream, which may already have incurred usage.
 - Public site settings are read with the shared TanStack Query hook; server-side chat enforces maintenance and disabled subjects independently.
 - Browser-supplied chat history is untrusted user context, never authoritative assistant output; server prompts retain exclusive system authority.
+- `src/lib/diagramContent.ts` owns tolerant diagram parsing; malformed blocks must become a safe fallback, never raw JSON in Markdown.
