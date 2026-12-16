@@ -1,0 +1,2 @@
+ALTER POLICY "Public site settings" ON public.site_settings TO anon, authenticated USING (id = 1);
+COMMENT ON POLICY "Public site settings" ON public.site_settings IS 'Public read is limited to the canonical public website configuration row. Administrative changes remain server-side and password-protected.';

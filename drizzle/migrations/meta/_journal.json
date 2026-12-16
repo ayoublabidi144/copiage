@@ -15,6 +15,20 @@
       "when": 1797280924876,
       "tag": "0001_site_admin_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797379458716,
+      "tag": "0002_scope_public_site_settings_read",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797379480778,
+      "tag": "0003_restrict_public_site_settings_privileges",
+      "breakpoints": true
     }
   ]
 }
