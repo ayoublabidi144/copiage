@@ -2,6 +2,8 @@
 // المفتاح محفوظ بأمان في الخادم — لا حاجة لأي تدخل من المستخدم.
 // المنهجية الجزائرية لـ 1AS مطبّقة على مستوى الخادم لكل المواد.
 
+import { supabase } from "@/integrations/supabase/client";
+
 interface ChatMessage {
   role: "user" | "assistant";
   content: string;
@@ -81,6 +83,12 @@ export async function streamChat({
   onError: (error: string) => void;
   signal?: AbortSignal;
 }) {
+  const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+  if (sessionError || !session?.access_token) {
+    onError("يرجى تسجيل الدخول أولاً لاستخدام المحادثة.");
+    return;
+  }
+
   const identityOverride = getIdentityOverride(messages);
   if (identityOverride) {
     onDelta(identityOverride);
@@ -104,7 +112,8 @@ export async function streamChat({
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        ...(PUBLISHABLE_KEY ? { Authorization: `Bearer ${PUBLISHABLE_KEY}` } : {}),
+        Authorization: `Bearer ${session.access_token}`,
+        ...(PUBLISHABLE_KEY ? { apikey: PUBLISHABLE_KEY } : {}),
       },
       body: JSON.stringify({ messages: prepared, subject }),
       signal,
@@ -121,6 +130,10 @@ export async function streamChat({
       const j = await resp.json();
       detail = j?.error || "";
     } catch { /* ignore */ }
+    if (resp.status === 401) {
+      onError("انتهت جلسة تسجيل الدخول أو أنها غير صالحة. سجّل الدخول مرة أخرى.");
+      return;
+    }
     if (resp.status === 429) {
       onError(detail || "تم تجاوز حد الطلبات، حاول مرة أخرى بعد قليل.");
       return;

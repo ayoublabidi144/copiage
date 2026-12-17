@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -10,6 +10,7 @@ import ChatInput from "@/components/solver/ChatInput";
 import EmptyState from "@/components/solver/EmptyState";
 import MessageBubble from "@/components/solver/MessageBubble";
 import ConversationSidebar from "@/components/solver/ConversationSidebar";
+import { useAuth } from "@/hooks/useAuth";
 
 interface Message {
   role: "user" | "assistant";
@@ -19,7 +20,10 @@ interface Message {
 
 const SolverPage = () => {
   const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const { user, loading: authLoading } = useAuth();
   const subject = searchParams.get("subject") || "math";
+  const authPath = `/auth?next=${encodeURIComponent(`/solver?subject=${subject}`)}`;
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [images, setImages] = useState<string[]>([]);
@@ -87,6 +91,12 @@ const SolverPage = () => {
   const handleSend = async () => {
     if (!input.trim() && images.length === 0) return;
     if (isLoading) return;
+    if (authLoading) return;
+    if (!user) {
+      toast.error("يرجى تسجيل الدخول أولاً لاستخدام المحادثة.");
+      navigate(authPath);
+      return;
+    }
 
     const userMsg: Message = {
       role: "user",
@@ -215,6 +225,16 @@ const SolverPage = () => {
         </div>
       </div>
 
+      {!authLoading && !user && (
+        <div className="border-t border-border bg-card/80 px-4 py-3" dir="rtl">
+          <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 text-sm">
+            <span className="text-muted-foreground">سجّل الدخول لإرسال الأسئلة واستخدام المحادثة.</span>
+            <Link to={authPath} className="shrink-0 rounded-lg bg-primary px-4 py-2 font-medium text-primary-foreground">
+              تسجيل الدخول
+            </Link>
+          </div>
+        </div>
+      )}
       <ChatInput input={input} setInput={setInput} images={images} setImages={setImages} isLoading={isLoading} onSend={handleSend} />
     </div>
   );

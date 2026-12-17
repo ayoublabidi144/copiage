@@ -4,6 +4,7 @@ import { corsHeaders as sdkCorsHeaders } from "npm:@supabase/supabase-js@2/cors"
 import { routeAI, ProviderFailure } from "../_shared/ai-router.ts";
 import { providerReason } from "../_shared/admin-control.ts";
 import { userSuppliedHistory } from "../_shared/chat-history.ts";
+import { getSignedInUser } from "../_shared/require-user.ts";
 
 const corsHeaders = {
   ...sdkCorsHeaders,
@@ -1374,21 +1375,17 @@ serve(async (req) => {
   }
 
   try {
-    // === 1) Authentication (optional — allow anonymous access) ===
-    // Auth is no longer required to use the assistant. If a Bearer token is
-    // provided we still validate it (for logging/quota), but we never reject.
-    const authHeader = req.headers.get("Authorization");
-    if (authHeader?.startsWith("Bearer ")) {
-      try {
-        const token = authHeader.replace("Bearer ", "");
-        const supabase = createClient(
-          Deno.env.get("SUPABASE_URL")!,
-          Deno.env.get("SUPABASE_ANON_KEY")!,
-        );
-        await supabase.auth.getUser(token);
-      } catch (_) {
-        // ignore auth errors — anonymous access is allowed
-      }
+    // Paid AI requests require a verified user session before any provider call.
+    const authClient = createClient(
+      Deno.env.get("SUPABASE_URL")!,
+      Deno.env.get("SUPABASE_ANON_KEY")!,
+    );
+    const user = await getSignedInUser(req, authClient);
+    if (!user) {
+      return new Response(JSON.stringify({ error: "يرجى تسجيل الدخول أولاً لاستخدام المحادثة." }), {
+        status: 401,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
     }
 
     // === 2) Parse + validate body ===
