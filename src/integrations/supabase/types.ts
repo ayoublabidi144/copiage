@@ -186,6 +186,28 @@ export type Database = {
         }
         Relationships: []
       }
+      answer_cache: {
+        Row: {
+          answer: string
+          cache_key: string
+          created_at: string
+          subject: string
+        }
+        ComputedFields: never
+        Insert: {
+          answer: string
+          cache_key: string
+          created_at?: string
+          subject: string
+        }
+        Update: {
+          answer?: string
+          cache_key?: string
+          created_at?: string
+          subject?: string
+        }
+        Relationships: []
+      }
       site_settings: {
         Row: {
           chat_enabled: boolean
