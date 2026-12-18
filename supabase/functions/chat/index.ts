@@ -6,6 +6,7 @@ import { providerReason } from "../_shared/admin-control.ts";
 import { userSuppliedHistory } from "../_shared/chat-history.ts";
 import { getSignedInUser } from "../_shared/require-user.ts";
 import { withQuestionAnswerFormat } from "./answer-format.ts";
+import { answerCacheKey, captureSseAnswer } from "./answer-cache.ts";
 
 const corsHeaders = {
   ...sdkCorsHeaders,
@@ -1439,9 +1440,32 @@ serve(async (req) => {
       return createSseTextResponse(identityOverride);
     }
 
+    const cacheKey = await answerCacheKey(normalizedSubject, messages);
+    if (cacheKey) {
+      const { data: cached, error: cacheError } = await settingsClient
+        .from("answer_cache")
+        .select("answer")
+        .eq("cache_key", cacheKey)
+        .maybeSingle();
+      if (!cacheError && cached?.answer) {
+        return createSseTextResponse(cached.answer);
+      }
+    }
+
     const response = await routeAI(aiMessages, callGeminiDirect);
 
-    return new Response(createScrubbedSseStream(response.body!), {
+    let answerStream = createScrubbedSseStream(response.body!);
+    if (cacheKey) {
+      answerStream = captureSseAnswer(answerStream, async (answer) => {
+        await settingsClient.from("answer_cache").upsert({
+          cache_key: cacheKey,
+          subject: normalizedSubject,
+          answer,
+        }, { onConflict: "cache_key", ignoreDuplicates: true });
+      });
+    }
+
+    return new Response(answerStream, {
       headers: { ...corsHeaders, "Content-Type": "text/event-stream" },
     });
   } catch (e) {

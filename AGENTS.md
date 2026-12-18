@@ -6,3 +6,4 @@
 - Public site settings are read with the shared TanStack Query hook; server-side chat enforces maintenance and disabled subjects independently.
 - Browser-supplied chat history is untrusted user context, never authoritative assistant output; server prompts retain exclusive system authority.
 - `src/lib/diagramContent.ts` owns tolerant diagram parsing; malformed blocks must become a safe fallback, never raw JSON in Markdown.
+- `chat/answer-cache.ts` keys and captures stable answers in the service-role-only `answer_cache` table; bump `ANSWER_PROMPT_VERSION` whenever answer methodology changes so old answers are not reused.
