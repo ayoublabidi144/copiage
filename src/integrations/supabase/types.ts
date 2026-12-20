@@ -208,6 +208,82 @@ export type Database = {
         }
         Relationships: []
       }
+      conversations: {
+        Row: {
+          created_at: string
+          favorite: boolean
+          id: string
+          last_message_preview: string
+          pinned: boolean
+          source: string
+          subject: string
+          title: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          favorite?: boolean
+          id?: string
+          last_message_preview?: string
+          pinned?: boolean
+          source?: string
+          subject: string
+          title: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          favorite?: boolean
+          id?: string
+          last_message_preview?: string
+          pinned?: boolean
+          source?: string
+          subject?: string
+          title?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      messages: {
+        Row: {
+          content: string
+          conversation_id: string
+          created_at: string
+          id: string
+          images: string[] | null
+          role: string
+        }
+        ComputedFields: never
+        Insert: {
+          content: string
+          conversation_id: string
+          created_at?: string
+          id?: string
+          images?: string[] | null
+          role: string
+        }
+        Update: {
+          content?: string
+          conversation_id?: string
+          created_at?: string
+          id?: string
+          images?: string[] | null
+          role?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "messages_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "conversations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       site_settings: {
         Row: {
           chat_enabled: boolean
@@ -248,6 +324,83 @@ export type Database = {
         }
         Relationships: []
       }
+      telegram_runtime: {
+        Row: {
+          id: number
+          locked_until: string
+          next_offset: number
+        }
+        ComputedFields: never
+        Insert: {
+          id?: number
+          locked_until?: string
+          next_offset?: number
+        }
+        Update: {
+          id?: number
+          locked_until?: string
+          next_offset?: number
+        }
+        Relationships: []
+      }
+      telegram_updates: {
+        Row: {
+          created_at: string
+          status: string
+          update_id: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          status?: string
+          update_id: number
+        }
+        Update: {
+          created_at?: string
+          status?: string
+          update_id?: number
+        }
+        Relationships: []
+      }
+      telegram_users: {
+        Row: {
+          conversation_id: string | null
+          link_expires_at: string | null
+          link_hash: string | null
+          linked: boolean
+          subject: string
+          telegram_id: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          conversation_id?: string | null
+          link_expires_at?: string | null
+          link_hash?: string | null
+          linked?: boolean
+          subject?: string
+          telegram_id: number
+          user_id: string
+        }
+        Update: {
+          conversation_id?: string | null
+          link_expires_at?: string | null
+          link_hash?: string | null
+          linked?: boolean
+          subject?: string
+          telegram_id?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "telegram_users_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "conversations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_roles: {
         Row: {
           created_at: string
@@ -286,6 +439,11 @@ export type Database = {
       record_ai_attempt: {
         Args: { p_key_id: string; p_provider_id: string }
         Returns: undefined
+      }
+      telegram_claim_tick: { Args: Record<PropertyKey, never>; Returns: number }
+      telegram_redeem_link: {
+        Args: { p_hash: string; p_user_id: string }
+        Returns: boolean
       }
     }
     Enums: {
