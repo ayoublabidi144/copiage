@@ -83,11 +83,8 @@ export async function streamChat({
   onError: (error: string) => void;
   signal?: AbortSignal;
 }) {
-  const { data: { session }, error: sessionError } = await supabase.auth.getSession();
-  if (sessionError || !session?.access_token) {
-    onError("يرجى تسجيل الدخول أولاً لاستخدام المحادثة.");
-    return;
-  }
+  // Signing in is optional for public educational chat.
+  const { data: { session } } = await supabase.auth.getSession();
 
   const identityOverride = getIdentityOverride(messages);
   if (identityOverride) {
@@ -112,7 +109,7 @@ export async function streamChat({
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        Authorization: `Bearer ${session.access_token}`,
+        ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
         ...(PUBLISHABLE_KEY ? { apikey: PUBLISHABLE_KEY } : {}),
       },
       body: JSON.stringify({ messages: prepared, subject }),

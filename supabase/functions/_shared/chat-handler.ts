@@ -3,7 +3,6 @@ import { corsHeaders as sdkCorsHeaders } from "npm:@supabase/supabase-js@2/cors"
 import { routeAI, ProviderFailure } from "./ai-router.ts";
 import { providerReason } from "./admin-control.ts";
 import { userSuppliedHistory } from "./chat-history.ts";
-import { getSignedInUser } from "./require-user.ts";
 import { withQuestionAnswerFormat } from "./chat-answer-format.ts";
 import { answerCacheKey, captureSseAnswer } from "./chat-answer-cache.ts";
 
@@ -1379,18 +1378,8 @@ export async function handleChat(req: Request, verifiedTelegramUser?: { id: stri
   }
 
   try {
-    // Paid AI requests require a verified user session before any provider call.
-    const authClient = createClient(
-      Deno.env.get("SUPABASE_URL")!,
-      Deno.env.get("SUPABASE_ANON_KEY")!,
-    );
-    const user = verifiedTelegramUser || await getSignedInUser(req, authClient);
-    if (!user) {
-      return new Response(JSON.stringify({ error: "يرجى تسجيل الدخول أولاً لاستخدام المحادثة." }), {
-        status: 401,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
+    // Public educational inference accepts guests; no account data is returned.
+    // Telegram verifies its caller separately before invoking this shared handler.
 
     // === 2) Parse + validate body ===
     let body: any;
